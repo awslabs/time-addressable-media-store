@@ -1,0 +1,9 @@
+# yamlfmt settings for the CloudFormation templates, read automatically when
+# yamlfmt runs from the repository root (the pre-commit hook and
+# `make cfn-format`).
+formatter:
+  type: basic
+  # Keep the blank lines between resources and inside inline Lambda code.
+  retain_line_breaks: true
+  # yamlfmt defaults to CRLF on Windows.
+  line_ending: lf

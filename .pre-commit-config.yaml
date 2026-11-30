@@ -49,10 +49,11 @@ repos:
         exclude: ^\..*$
 
 
-  - repo: https://github.com/aws-cloudformation/rain
-    rev: v1.7.5
+  # CloudFormation template formatting (settings in .yamlfmt)
+  - repo: https://github.com/google/yamlfmt
+    rev: v0.21.0
     hooks:
-      - id: cfn-format
+      - id: yamlfmt
         files: .*template\.yaml$
         exclude: ^\..*$
 
