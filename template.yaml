@@ -2,17 +2,6 @@ AWSTemplateFormatVersion: "2010-09-09"
 
 Description: Time-addressable Media Store API implementation (uksb-yzlyq9dyct)
 
-Metadata:
-  cfn-lint:
-    config:
-      ignore_checks:
-        - I3011
-        - E3031
-        - E3033
-        - W1030
-        - E1019
-        - E6101
-
 Parameters:
   VpcId:
     Description: The ID of an existing VPC, if one exists. Leave blank to have one created.
