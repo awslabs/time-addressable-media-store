@@ -148,8 +148,7 @@ cfn-nag:
 
 cfn-format:
 	@echo "Formatting CloudFormation templates..."
-	rain fmt template.yaml
-	find ./templates -name "*.yaml" -exec rain fmt {} \;
+	pre-commit run yamlfmt --all-files
 
 format:
 	@echo "Formatting code..."
