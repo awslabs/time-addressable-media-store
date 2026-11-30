@@ -16,7 +16,7 @@ The following dependencies must be installed. Please refer to your operating sys
 - [cfn-nag](https://github.com/stelligent/cfn_nag) - CloudFormation security scanning
 - [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-sam-cli-install.html) - Serverless Application Model CLI
 - [Docker](https://hub.docker.com/search/?type=edition&offering=community) - Required for Lambda function builds and local Lambda function testing
-- [rain](https://github.com/aws-cloudformation/rain) - CloudFormation template formatting
+- [yamlfmt](https://github.com/google/yamlfmt) - CloudFormation template formatting (installed by pre-commit)
 
 ## Setting Up Your Development Environment
 
