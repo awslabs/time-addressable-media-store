@@ -24,13 +24,6 @@ Transform: AWS::Serverless-2016-10-31
 Resources:
   NeptuneImportFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       Timeout: 900
       MemorySize: 1024

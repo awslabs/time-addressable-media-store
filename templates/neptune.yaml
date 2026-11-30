@@ -65,6 +65,13 @@ Resources:
 
   TAMSNeptuneCluster:
     Type: AWS::Neptune::DBCluster
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_361
+            comment: Default backup retention of 1 day is sufficient
+          - id: CKV_AWS_101
+            comment: Audit logging not required
     Properties:
       AvailabilityZones: !Ref VpcAZs
       DBSubnetGroupName: !Ref DBSubnetGroup

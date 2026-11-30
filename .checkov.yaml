@@ -1,0 +1,18 @@
+# Checkov settings, read automatically when Checkov runs from the repository
+# root (the pre-commit hook and `make checkov`).
+# Checks skipped here apply to every Lambda function. Checks for a single
+# resource are skipped in that resource's Metadata instead.
+compact: true
+quiet: true
+framework:
+  - cloudformation
+skip-check:
+  # ReservedConcurrentExecutions not required.
+  - CKV_AWS_115
+  # A Lambda DLQ only applies to asynchronous invocations. Most functions are
+  # invoked by API Gateway or SQS event source mappings, which do not use one.
+  # The others rely on Lambda's built-in retries.
+  - CKV_AWS_116
+  # Environment variables hold resource names, URLs and log settings, not
+  # secrets, and Lambda encrypts them at rest by default.
+  - CKV_AWS_173

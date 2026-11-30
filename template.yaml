@@ -155,13 +155,6 @@ Resources:
 
   LambdaAuthorizerFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc not wanted
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       VpcConfig: !Ref AWS::NoValue
       AutoPublishAlias: live
@@ -197,6 +190,13 @@ Resources:
 
   Api:
     Type: AWS::Serverless::Api
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_76
+            comment: Access logging not required
+          - id: CKV_AWS_120
+            comment: Responses are dynamic, so caching is not wanted
     Properties:
       Name: Time-addressable Media Store
       Description: |
@@ -252,12 +252,12 @@ Resources:
     UpdateReplacePolicy: Retain
     Type: AWS::DynamoDB::Table
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W74
-            reason: Encryption not required
-          - id: W78
-            reason: Backup not required
+      checkov:
+        skip:
+          - id: CKV_AWS_119
+            comment: Encryption not required
+          - id: CKV_AWS_28
+            comment: Backup not required
     Properties:
       SSESpecification:
         SSEEnabled: True
@@ -278,12 +278,12 @@ Resources:
     UpdateReplacePolicy: Retain
     Type: AWS::DynamoDB::Table
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W74
-            reason: Encryption not required
-          - id: W78
-            reason: Backup not required
+      checkov:
+        skip:
+          - id: CKV_AWS_119
+            comment: Encryption not required
+          - id: CKV_AWS_28
+            comment: Backup not required
     Properties:
       SSESpecification:
         SSEEnabled: True
@@ -325,12 +325,12 @@ Resources:
     UpdateReplacePolicy: Retain
     Type: AWS::DynamoDB::Table
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W74
-            reason: Encryption not required
-          - id: W78
-            reason: Backup not required
+      checkov:
+        skip:
+          - id: CKV_AWS_119
+            comment: Encryption not required
+          - id: CKV_AWS_28
+            comment: Backup not required
     Properties:
       SSESpecification:
         SSEEnabled: True
@@ -352,12 +352,12 @@ Resources:
     UpdateReplacePolicy: Retain
     Type: AWS::S3::Bucket
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W35
-            reason: Access logging not required
-          - id: W51
-            reason: Bucket policy not required
+      checkov:
+        skip:
+          - id: CKV_AWS_18
+            comment: Access logging not required
+          - id: CKV_AWS_21
+            comment: Versioning not required
     Properties:
       CorsConfiguration:
         CorsRules:
@@ -380,13 +380,6 @@ Resources:
 
   CrStorageBackendFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/cr_storage_backend/
       Environment:
@@ -413,10 +406,10 @@ Resources:
   DeleteRequestQueue:
     Type: AWS::SQS::Queue
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W48
-            reason: Encryption not required
+      checkov:
+        skip:
+          - id: CKV_AWS_27
+            comment: Encryption not required
     Properties:
       VisibilityTimeout: 900
       MessageRetentionPeriod: 86400
@@ -427,10 +420,10 @@ Resources:
   DeleteRequestQueueDLQ:
     Type: AWS::SQS::Queue
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W48
-            reason: Encryption not required
+      checkov:
+        skip:
+          - id: CKV_AWS_27
+            comment: Encryption not required
     Properties:
       VisibilityTimeout: 900
       MessageRetentionPeriod: 1209600
@@ -438,10 +431,10 @@ Resources:
   CleanupS3Queue:
     Type: AWS::SQS::Queue
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W48
-            reason: Encryption not required
+      checkov:
+        skip:
+          - id: CKV_AWS_27
+            comment: Encryption not required
     Properties:
       VisibilityTimeout: 900
       MessageRetentionPeriod: 86400
@@ -574,10 +567,10 @@ Resources:
   LambdaSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W5
-            reason: Outbound https to all epxected
+      checkov:
+        skip:
+          - id: CKV_AWS_23
+            comment: Every rule has a description, but Checkov cannot read the rules inside Fn::If
     Properties:
       GroupDescription: Security group for Vpc Lambdas
       VpcId: !If [CreateVpc, !GetAtt VpcStack.Outputs.VpcId, !Ref VpcId]
@@ -659,13 +652,6 @@ Resources:
 
   ServiceFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/api_service/
       Layers:
@@ -827,13 +813,6 @@ Resources:
 
   SourcesFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/api_sources/
       Layers:
@@ -974,14 +953,6 @@ Resources:
 
   FlowsFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W76
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/api_flows/
       Layers:
@@ -1285,14 +1256,6 @@ Resources:
 
   FlowSegmentsFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W76
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/api_flow_segments/
       Layers:
@@ -1386,14 +1349,6 @@ Resources:
 
   ObjectsFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W76
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/api_objects/
       Layers:
@@ -1482,13 +1437,6 @@ Resources:
 
   FlowDeleteRequestsFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/api_flow_delete_requests/
       Layers:
@@ -1540,13 +1488,6 @@ Resources:
 
   WebhooksFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/webhooks/
       Layers:
@@ -1600,13 +1541,6 @@ Resources:
 
   WebhooksDeliveryFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       VpcConfig: !Ref AWS::NoValue
       CodeUri: functions/webhooks_delivery/
@@ -1640,13 +1574,6 @@ Resources:
 
   WebhooksErrorFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/webhooks_error/
       Layers:
@@ -1682,13 +1609,6 @@ Resources:
 
   ObjectDuplicationFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/object_duplication/
       Layers:
@@ -1739,13 +1659,6 @@ Resources:
 
   SqsDeleteRequestsFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/sqs_delete_requests/
       Layers:
@@ -1803,13 +1716,6 @@ Resources:
 
   SqsObjectCleanupFunction:
     Type: AWS::Serverless::Function
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc defined in Globals section
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
     Properties:
       CodeUri: functions/sqs_object_cleanup/
       Layers:

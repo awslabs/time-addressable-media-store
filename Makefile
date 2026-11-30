@@ -8,7 +8,7 @@ else
 SHELL := /bin/bash
 endif
 
-.PHONY: help api-spec fetch-tams-repo tams-changes tams-bump clean test test-unit test-functional test-acceptance test-all lint format cfn-lint cfn-nag cfn-format build deploy package validate local-api local-invoke
+.PHONY: help api-spec fetch-tams-repo tams-changes tams-bump clean test test-unit test-functional test-acceptance test-all lint format cfn-lint checkov cfn-format build deploy package validate local-api local-invoke
 
 TAMS_REPO_PATH=https://github.com/bbc/tams
 STACK_NAME ?= tams
@@ -51,7 +51,7 @@ help:
 	@echo "  lint               - Run all linting checks"
 	@echo "  format             - Format code"
 	@echo "  cfn-lint           - Run CloudFormation linting"
-	@echo "  cfn-nag            - Run CloudFormation security checks"
+	@echo "  checkov            - Run CloudFormation security checks (Checkov)"
 	@echo "  cfn-format         - Format CloudFormation templates"
 	@echo "  clean              - Clean build artifacts"
 	@echo ""
@@ -141,10 +141,9 @@ cfn-lint:
 	@echo "Running CloudFormation linting..."
 	pre-commit run cfn-lint --all-files
 
-cfn-nag:
+checkov:
 	@echo "Running CloudFormation security checks..."
-	cfn_nag_scan --input-path template.yaml
-	cfn_nag_scan --input-path ./templates
+	pre-commit run checkov_diff --all-files
 
 cfn-format:
 	@echo "Formatting CloudFormation templates..."
@@ -163,7 +162,7 @@ lint-bandit:
 	@echo "Running bandit..."
 	uv run bandit -c pyproject.toml -r .
 
-lint: cfn-lint cfn-nag lint-pylint lint-bandit
+lint: cfn-lint checkov lint-pylint lint-bandit
 	@echo "Running Python linting checks..."
 
 clean:

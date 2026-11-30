@@ -5,6 +5,15 @@ Transform: AWS::Serverless-2016-10-31
 Resources:
   TamsWebhookApi:
     Type: AWS::Serverless::Api
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_76
+            comment: Test API, access logging not required
+          - id: CKV_AWS_120
+            comment: Test API, caching not required
+          - id: CKV_AWS_73
+            comment: Test API, X-Ray tracing not required
     Properties:
       StageName: tams
       Auth:
@@ -15,12 +24,10 @@ Resources:
   LoggingFunction:
     Type: AWS::Serverless::Function
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W89
-            reason: Vpc note required
-          - id: W92
-            reason: ReservedConcurrentExecutions not required
+      checkov:
+        skip:
+          - id: CKV_AWS_117
+            comment: Vpc not required
     Properties:
       Runtime: python3.14
       Handler: index.lambda_handler
@@ -44,10 +51,10 @@ Resources:
   LoggingFunctionLogGroup:
     Type: AWS::Logs::LogGroup
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W84
-            reason: Encryption not required
+      checkov:
+        skip:
+          - id: CKV_AWS_158
+            comment: Encryption not required
     Properties:
       LogGroupName: !Sub /aws/lambda/${LoggingFunction}
       RetentionInDays: 1
