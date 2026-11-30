@@ -139,7 +139,7 @@ test: test-all
 
 cfn-lint:
 	@echo "Running CloudFormation linting..."
-	cfn-lint template.yaml ./templates/*.yaml
+	pre-commit run cfn-lint --all-files
 
 cfn-nag:
 	@echo "Running CloudFormation security checks..."

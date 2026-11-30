@@ -108,10 +108,10 @@ Resources:
     Metadata:
       cfn_nag:
         rules_to_suppress:
-        - id: W9
-          reason: VPC cidr only
-        - id: W29
-          reason: Not relevant.
+          - id: W9
+            reason: VPC cidr only
+          - id: W29
+            reason: Not relevant.
     Properties:
       VpcId: !Ref Vpc
       GroupDescription: Endpoints
@@ -120,7 +120,7 @@ Resources:
           Description: Disallow all traffic
           IpProtocol: "-1"
       SecurityGroupIngress:
-        - CidrIp: !FindInMap [SubnetConfig,  VPC, CIDR]
+        - CidrIp: !FindInMap [SubnetConfig, VPC, CIDR]
           Description: https only inbound
           IpProtocol: tcp
           FromPort: 443

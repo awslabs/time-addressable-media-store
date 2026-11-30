@@ -56,9 +56,9 @@ Resources:
     Properties:
       Roles:
         - !ImportValue
-            Fn::Sub: ${ApiStackName}-AdditionalStorage-FlowsFunctionRole
+          Fn::Sub: ${ApiStackName}-AdditionalStorage-FlowsFunctionRole
         - !ImportValue
-            Fn::Sub: ${ApiStackName}-AdditionalStorage-ObjectDuplicationFunctionRole
+          Fn::Sub: ${ApiStackName}-AdditionalStorage-ObjectDuplicationFunctionRole
       PolicyName: !Sub ${AWS::StackName}-PutObject
       PolicyDocument:
         Version: "2012-10-17"
@@ -74,13 +74,13 @@ Resources:
     Properties:
       Roles:
         - !ImportValue
-            Fn::Sub: ${ApiStackName}-AdditionalStorage-FlowSegmentsFunctionRole
+          Fn::Sub: ${ApiStackName}-AdditionalStorage-FlowSegmentsFunctionRole
         - !ImportValue
-            Fn::Sub: ${ApiStackName}-AdditionalStorage-ObjectsFunctionRole
+          Fn::Sub: ${ApiStackName}-AdditionalStorage-ObjectsFunctionRole
         - !ImportValue
-            Fn::Sub: ${ApiStackName}-AdditionalStorage-WebhooksFunctionRole
+          Fn::Sub: ${ApiStackName}-AdditionalStorage-WebhooksFunctionRole
         - !ImportValue
-            Fn::Sub: ${ApiStackName}-AdditionalStorage-ObjectDuplicationFunctionRole
+          Fn::Sub: ${ApiStackName}-AdditionalStorage-ObjectDuplicationFunctionRole
       PolicyName: !Sub ${AWS::StackName}-GetObject
       PolicyDocument:
         Version: "2012-10-17"
@@ -96,7 +96,7 @@ Resources:
     Properties:
       Roles:
         - !ImportValue
-            Fn::Sub: ${ApiStackName}-AdditionalStorage-SqsObjectCleanupFunctionRole
+          Fn::Sub: ${ApiStackName}-AdditionalStorage-SqsObjectCleanupFunctionRole
       PolicyName: !Sub ${AWS::StackName}-DeleteObject
       PolicyDocument:
         Version: "2012-10-17"

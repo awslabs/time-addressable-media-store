@@ -12,7 +12,7 @@ The following dependencies must be installed. Please refer to your operating sys
 - Python ~= 3.14.0
 - [uv](https://docs.astral.sh/uv/) - Python package and dependency management
 - [pre-commit](https://pre-commit.com/#install) - Git hooks manager
-- [cfn-lint](https://github.com/aws-cloudformation/cfn-lint) - CloudFormation linting
+- [cfn-lint](https://github.com/aws-cloudformation/cfn-lint) - CloudFormation linting (installed by pre-commit)
 - [cfn-nag](https://github.com/stelligent/cfn_nag) - CloudFormation security scanning
 - [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-sam-cli-install.html) - Serverless Application Model CLI
 - [Docker](https://hub.docker.com/search/?type=edition&offering=community) - Required for Lambda function builds and local Lambda function testing
