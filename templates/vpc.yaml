@@ -16,11 +16,6 @@ Resources:
 
   Vpc:
     Type: AWS::EC2::VPC
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W60
-            reason: Flow Logs not required
     Properties:
       EnableDnsSupport: true
       EnableDnsHostnames: true
@@ -105,13 +100,6 @@ Resources:
 
   EndpointSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W9
-            reason: VPC cidr only
-          - id: W29
-            reason: Not relevant.
     Properties:
       VpcId: !Ref Vpc
       GroupDescription: Endpoints

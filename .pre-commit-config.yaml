@@ -40,14 +40,17 @@ repos:
         # this pattern through the *cfn_templates alias.
         files: &cfn_templates ^(template|storage_backend)\.yaml$|^(templates|upgrades|tests/acceptance)/.*\.yaml$
 
-  # CloudFormation Nag
-  - repo: https://github.com/stelligent/cfn_nag
-    rev: v0.8.10
+  # CloudFormation security scan (settings in .checkov.yaml)
+  - repo: https://github.com/bridgecrewio/checkov
+    rev: 3.4.11
     hooks:
-      - id: cfn-nag
-        name: cfn-nag
-        files: .*template\.yaml$
-        exclude: ^\..*$
+      - id: checkov_diff
+        name: checkov
+        entry: checkov
+        args:
+          - -f   # must come last: pre-commit appends the file names
+        files: *cfn_templates
+        language_version: python3.14
 
 
   # CloudFormation template formatting (settings in .yamlfmt)

@@ -21,12 +21,12 @@ Resources:
     UpdateReplacePolicy: Retain
     Type: AWS::S3::Bucket
     Metadata:
-      cfn_nag:
-        rules_to_suppress:
-          - id: W35
-            reason: Access logging not required
-          - id: W51
-            reason: Bucket policy not required
+      checkov:
+        skip:
+          - id: CKV_AWS_18
+            comment: Access logging not required
+          - id: CKV_AWS_21
+            comment: Versioning not required
     Properties:
       CorsConfiguration:
         CorsRules:
@@ -41,6 +41,11 @@ Resources:
           - BucketKeyEnabled: False
             ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: True
+        BlockPublicPolicy: True
+        IgnorePublicAcls: True
+        RestrictPublicBuckets: True
 
   StorageBackend:
     Type: Custom::StorageBackend
