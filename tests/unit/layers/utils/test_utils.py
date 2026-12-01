@@ -162,6 +162,37 @@ class TestUtils:
         assert result == items[1:]
 
     @pytest.mark.parametrize(
+        ("timerange", "item_timeranges", "expected"),
+        [
+            # Both ends only partly covered: neither may be deleted
+            (
+                "[5:0_25:0)",
+                ["[0:0_10:0)", "[10:0_20:0)", "[20:0_30:0)"],
+                ["[10:0_20:0)"],
+            ),
+            # Both of only two items partly covered
+            ("[3:5_4:5)", ["[3:0_4:0)", "[4:0_5:0)"], []),
+            # Not ordered by time (object-id-index results): a partly covered
+            # item in the middle of the list must also be excluded
+            (
+                "[5:0_45:0)",
+                ["[40:0_50:0)", "[0:0_10:0)", "[20:0_30:0)"],
+                ["[20:0_30:0)"],
+            ),
+            # All time covers every item
+            ("_", ["[0:0_10:0)", "[10:0_20:0)"], ["[0:0_10:0)", "[10:0_20:0)"]),
+        ],
+    )
+    def test_pop_outliers_keeps_only_completely_covered_items(
+        self, timerange, item_timeranges, expected
+    ):
+        items = [{"timerange": item_timerange} for item_timerange in item_timeranges]
+
+        result = utils.pop_outliers(TimeRange.from_str(timerange), items)
+
+        assert [item["timerange"] for item in result] == expected
+
+    @pytest.mark.parametrize(
         "exists",
         [
             True,

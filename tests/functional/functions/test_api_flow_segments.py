@@ -44,6 +44,7 @@ def api_flow_segments():
         ),
     ],
 )
+# pylint: disable=redefined-outer-name
 def test_process_single_segment_rejects_invalid_timeranges(
     api_flow_segments, monkeypatch, timerange, expected_message
 ):
@@ -62,6 +63,7 @@ def test_process_single_segment_rejects_invalid_timeranges(
     assert result.error.summary == expected_message
 
 
+# pylint: disable=redefined-outer-name
 def test_DELETE_flow_segments_persists_delete_request_before_enqueueing(
     lambda_context,
     api_event_factory,
@@ -77,9 +79,6 @@ def test_DELETE_flow_segments_persists_delete_request_before_enqueueing(
     flow_id = str(uuid.uuid4())
     calls = []
     monkeypatch.setattr(api_flow_segments, "query_node", lambda *_args: {"id": flow_id})
-    monkeypatch.setattr(
-        api_flow_segments, "get_flow_timerange", lambda _flow_id: "[0:0_10:0)"
-    )
     monkeypatch.setattr(
         api_flow_segments,
         "merge_delete_request",
@@ -107,3 +106,37 @@ def test_DELETE_flow_segments_persists_delete_request_before_enqueueing(
         ("merge_delete_request", request_id),
         ("put_message", request_id),
     ]
+
+
+# pylint: disable=redefined-outer-name
+def test_DELETE_flow_segments_without_timerange_deletes_all_time(
+    lambda_context,
+    api_event_factory,
+    api_flow_segments,
+    monkeypatch,
+):
+    """
+    Verifies that DELETE /flows/{flowId}/segments without a timerange creates a
+    delete request covering all time ("_"), the spec default, rather than a
+    range computed from the stored segments.
+    """
+    # Arrange
+    flow_id = str(uuid.uuid4())
+    queued = []
+    monkeypatch.setattr(api_flow_segments, "query_node", lambda *_args: {"id": flow_id})
+    monkeypatch.setattr(api_flow_segments, "merge_delete_request", lambda _item: None)
+    monkeypatch.setattr(
+        api_flow_segments, "put_message", lambda _queue, item: queued.append(item)
+    )
+    event = api_event_factory("DELETE", f"/flows/{flow_id}/segments")
+    event["requestContext"]["authorizer"] = {"username": "pytest"}
+
+    # Act
+    response = api_flow_segments.lambda_handler(event, lambda_context)
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.ACCEPTED.value
+    body = json.loads(response["body"])
+    assert body["timerange_to_delete"] == "_"
+    assert body["timerange_remaining"] == "_"
+    assert queued[0]["timerange_remaining"] == "_"
