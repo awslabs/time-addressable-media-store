@@ -345,9 +345,8 @@ def delete_flow_by_id(
         raise ForbiddenError(
             "Forbidden. You do not have permission to modify this flow. It may be marked read-only."
         )  # 403
-    # Get flow timerange, if timerange is empty delete flow sync, otherwise return a delete request
-    flow_timerange = TimeRange.from_str(get_flow_timerange(flow_id))
-    if flow_timerange.is_empty():
+    # A Flow with no segments is deleted synchronously, otherwise return a delete request
+    if TimeRange.from_str(get_flow_timerange(flow_id)).is_empty():
         # Resolve event resources before the delete removes the collected-by
         # edges webhook filters match on. sources/deleted takes only the
         # source-typed entries so it doesn't route to flow-filtered webhooks.
@@ -367,12 +366,13 @@ def delete_flow_by_id(
                 [r for r in event_resources if r.startswith("tams:source")],
             )
         return None, HTTPStatus.NO_CONTENT.value  # 204
-    # Create flow delete-request
+    # Create flow delete-request covering all time, so every segment is removed
+    # regardless of how the stored segments are arranged
     item_dict = {
         **base_delete_request_dict(flow_id, app.current_event.request_context),
         "delete_flow": True,
-        "timerange_to_delete": str(flow_timerange),
-        "timerange_remaining": str(flow_timerange),
+        "timerange_to_delete": str(TimeRange.eternity()),
+        "timerange_remaining": str(TimeRange.eternity()),
     }
     # Persist before enqueueing so the worker never receives a message for a
     # delete request that does not yet exist in Neptune.
