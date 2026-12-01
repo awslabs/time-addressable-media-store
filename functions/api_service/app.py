@@ -44,9 +44,9 @@ from schema import (
     StoragebackendslistItem,
     Uuid,
     Webhookget,
-    Webhookpost,
     Webhookput,
 )
+from schema_extra import ValidatedWebhookpost, ValidatedWebhookput
 from typing_extensions import Annotated
 from utils import (
     generate_link_url,
@@ -184,7 +184,7 @@ def get_webhooks(
 
 @app.post("/service/webhooks")
 @tracer.capture_method(capture_response=False)
-def post_webhooks(webhook: Annotated[Webhookpost, Body()]):
+def post_webhooks(webhook: Annotated[ValidatedWebhookpost, Body()]):
     webhook_dict = webhook.model_dump(mode="json")
     # Set default status if None
     if not webhook_dict.get("status"):
@@ -225,7 +225,7 @@ def get_webhook_by_id(
 @app.put("/service/webhooks/<webhookId>")
 @tracer.capture_method(capture_response=False)
 def put_webhook_by_id(
-    webhook: Annotated[Webhookput, Body()],
+    webhook: Annotated[ValidatedWebhookput, Body()],
     webhook_id: Annotated[str, Path(alias="webhookId", pattern=UUID_PATTERN)],
 ):
     if webhook.id.root != webhook_id:
