@@ -25,6 +25,9 @@ pytestmark = [
 
 # Contains "/" and a literal "%2F" so the Object path must be percent-encoded
 EXTERNAL_OBJECT_ID = "test/456/literal%2F.ts"
+# A caller-chosen label for a get_url in this store's own bucket. The Storage
+# Backend's label cannot be used, as the spec reserves it for controlled URLs.
+SAME_STORE_LABEL = "same-store-uncontrolled"
 
 
 @pytest.mark.parametrize(
@@ -606,6 +609,8 @@ def test_Create_Flow_Segment_POST_200_list_failed(
 def test_Create_Flow_Segment_POST_201_with_get_urls_same_store(
     api_client_cognito, stack, stub_multi_flow, expect_webhooks
 ):
+    """A get_url in this store's own bucket is accepted as an uncontrolled URL
+    under a caller-chosen label."""
     # Arrange
     path = f"/flows/{stub_multi_flow['id']}/segments"
     bucket_name = stack["outputs"]["MediaStorageBucket"]
@@ -615,7 +620,7 @@ def test_Create_Flow_Segment_POST_201_with_get_urls_same_store(
         "timerange": "[4:0_5:0)",
         "get_urls": [
             {
-                "label": create_storage_label(),
+                "label": SAME_STORE_LABEL,
                 "url": f"https://{bucket_name}.s3.{REGION}.amazonaws.com/{object_id}",
             }
         ],
@@ -645,6 +650,39 @@ def test_Create_Flow_Segment_POST_201_with_get_urls_same_store(
                 "segments": [segment],
             },
         },
+    )
+
+
+def test_Create_Flow_Segment_POST_400_with_get_urls_storage_backend_label(
+    api_client_cognito, stack, stub_multi_flow
+):
+    """get_urls labels already used by a Storage Backend are rejected, as the
+    spec requires, so caller-supplied URLs cannot pose as controlled storage."""
+    # Arrange
+    path = f"/flows/{stub_multi_flow['id']}/segments"
+    bucket_name = stack["outputs"]["MediaStorageBucket"]
+    object_id = "test-124"
+    segment = {
+        "object_id": object_id,
+        "timerange": "[6:0_7:0)",
+        "get_urls": [
+            {
+                "label": create_storage_label(),
+                "url": f"https://{bucket_name}.s3.{REGION}.amazonaws.com/{object_id}",
+            }
+        ],
+    }
+    # Act
+    response = api_client_cognito.request(
+        "POST",
+        path,
+        json=segment,
+    )
+    # Assert
+    assert_json_response(response, 400)
+    assert (
+        response.json()["message"]
+        == "Bad request. A get_urls label is already in use by a storage backend."
     )
 
 
@@ -703,7 +741,7 @@ def test_List_Flow_Segments_GET_200_with_get_urls_same_store(
         path,
         params={
             "object_id": "test-123",
-            "accept_get_urls": create_storage_label(),
+            "accept_get_urls": SAME_STORE_LABEL,
         },
     )
     # Assert

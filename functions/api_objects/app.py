@@ -32,7 +32,8 @@ from dynamodb import (
     storage_table,
 )
 from neptune import query_object_flows
-from schema import Object, Objectsinstancespost, Uuid
+from schema import Object, Uuid
+from schema_extra import ValidatedObjectsinstancespost
 from segment_get_urls import populate_get_urls
 from typing_extensions import Annotated
 from utils import (
@@ -267,7 +268,7 @@ def get_objects_by_id(
 @app.post("/objects/<objectId>/instances")
 @tracer.capture_method(capture_response=False)
 def post_objects_by_id(
-    object_instance: Annotated[Objectsinstancespost, Body()],
+    object_instance: Annotated[ValidatedObjectsinstancespost, Body()],
     object_id: Annotated[DecodedPathStr, Path(alias="objectId")],
 ):
     items, is_init_object = resolve_object_segments(object_id)

@@ -429,6 +429,15 @@ def validate_object_id(segment: Flowsegmentpost, flow_id: str) -> dict:
                 "object_timerange": None,
                 "message": "Bad request. All label value in get_urls must be unique.",
             }
+        # A storage backend's label identifies URLs this service controls
+        storage_labels = {backend["label"] for backend in list_storage_backends()}
+        if storage_labels.intersection(labels):
+            return {
+                "valid": False,
+                "storage_id": None,
+                "object_timerange": None,
+                "message": "Bad request. A get_urls label is already in use by a storage backend.",
+            }
         # Storage record to create so the "first_referenced_by" field in the
         # objects endpoint reports correctly. Applied by the caller on success.
         object_timerange = calculate_object_timerange(segment)
