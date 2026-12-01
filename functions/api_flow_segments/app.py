@@ -26,7 +26,6 @@ from dynamodb import (
     TimeRangeBoundary,
     commit_object_claim,
     delete_flow_segments,
-    get_flow_timerange,
     get_key_and_args,
     get_timerange_expression,
     segments_table,
@@ -258,9 +257,10 @@ def delete_flow_segments_by_id(
         raise ForbiddenError(
             "Forbidden. You do not have permission to modify this flow. It may be marked read-only."
         )  # 403
-    timerange_to_delete = TimeRange.from_str(get_flow_timerange(flow_id))
-    if param_timerange:
-        timerange_to_delete = parse_timerange(param_timerange)
+    # The spec defaults timerange to "_" (all time) when not supplied
+    timerange_to_delete = (
+        parse_timerange(param_timerange) if param_timerange else TimeRange.eternity()
+    )
     deletion_request_dict = None
     if param_object_id:
         # Not able to handle return of Delete Request as delete requests do not support "object_id" query parameter

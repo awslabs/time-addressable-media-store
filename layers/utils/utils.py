@@ -278,14 +278,17 @@ def parse_timerange(value: str) -> TimeRange:
 
 @tracer.capture_method(capture_response=False)
 def pop_outliers(timerange: TimeRange, items: list) -> list:
-    """Remove ends of a list of Timerange items if they do not fully cover the supplied Timerange"""
-    if len(items) > 1:
-        if not timerange.contains_subrange(TimeRange.from_str(items[-1]["timerange"])):
-            return items[:-1]
-    if len(items) > 0:
-        if not timerange.contains_subrange(TimeRange.from_str(items[0]["timerange"])):
-            return items[1:]
-    return items
+    """Return only the items whose timerange is completely covered by the supplied TimeRange.
+
+    Every item is checked, not just the ends of the list: both ends can
+    partially overlap at once, and results from the object-id-index are not
+    ordered by time.
+    """
+    return [
+        item
+        for item in items
+        if timerange.contains_subrange(TimeRange.from_str(item["timerange"]))
+    ]
 
 
 @tracer.capture_method(capture_response=False)

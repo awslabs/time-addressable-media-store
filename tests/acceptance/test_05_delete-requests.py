@@ -115,9 +115,15 @@ def test_Delete_Flow_Segment_DELETE_204_object_id(api_client_cognito, stub_video
 
 
 def test_Delete_Flow_Segment_DELETE_202_timerange(
-    api_client_cognito, delete_requests, api_endpoint, stub_video_flow, expect_webhooks
+    api_client_cognito, delete_requests, api_endpoint, stub_video_flow
 ):
-    """Delete segments with timerange query specified"""
+    """Delete segments with timerange query specified.
+
+    [3:5_4:5) only partly covers the segments [3:0_4:0) and [4:0_5:0), and the
+    spec only deletes segments the timerange completely covers, so no segments
+    are deleted and no webhook events are expected. Both segments are removed
+    later by test_Delete_Flow_DELETE_202_VIDEO.
+    """
     # Arrange
     path = f"/flows/{stub_video_flow['id']}/segments"
     # Act
@@ -143,27 +149,6 @@ def test_Delete_Flow_Segment_DELETE_202_timerange(
     assert "created_by" in response_json
     assert "updated" in response_json
     assert "status" in response_json
-    expect_webhooks(
-        *[
-            {
-                "event_type": "flows/segments_deleted",
-                "event": {"flow_id": stub_video_flow["id"], "timerange": timerange},
-            }
-            for timerange in [
-                "[3:0_4:0)",
-                "[4:0_5:0)",
-            ]
-        ],
-        (
-            {
-                "event_type": "flows/updated",
-                "event": {
-                    "flow": stub_video_flow,
-                },
-            },
-            ["event.flow.segments_updated", "event.flow.collected_by"],
-        ),
-    )
 
 
 @pytest.mark.skip("Delete requests always returned unless object_id used")

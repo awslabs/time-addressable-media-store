@@ -794,3 +794,39 @@ def test_DELETE_flow_persists_delete_request_before_enqueueing(
         ("merge_delete_request", request_id),
         ("put_message", request_id),
     ]
+
+
+# pylint: disable=redefined-outer-name
+def test_DELETE_flow_with_segments_deletes_segments_across_all_time(
+    lambda_context,
+    api_event_factory,
+    api_flows,
+    monkeypatch,
+):
+    """
+    Verifies that DELETE /flows/{flowId} on a Flow with segments creates a
+    delete request covering all time ("_"), so every segment is removed
+    regardless of how the stored segments are arranged.
+    """
+    # Arrange
+    flow_id = str(uuid.uuid4())
+    queued = []
+    monkeypatch.setattr(api_flows, "query_node", lambda *_args: {"id": flow_id})
+    monkeypatch.setattr(api_flows, "get_flow_timerange", lambda _flow_id: "[5:0_40:0)")
+    monkeypatch.setattr(api_flows, "merge_delete_request", lambda _item: None)
+    monkeypatch.setattr(
+        api_flows, "put_message", lambda _queue, item: queued.append(item)
+    )
+    event = api_event_factory("DELETE", f"/flows/{flow_id}")
+    event["requestContext"]["authorizer"] = {"username": "pytest"}
+
+    # Act
+    response = api_flows.lambda_handler(event, lambda_context)
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.ACCEPTED.value
+    body = json.loads(response["body"])
+    assert body["delete_flow"] is True
+    assert body["timerange_to_delete"] == "_"
+    assert body["timerange_remaining"] == "_"
+    assert queued[0]["timerange_remaining"] == "_"
