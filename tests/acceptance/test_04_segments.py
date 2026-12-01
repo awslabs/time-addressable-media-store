@@ -17,6 +17,7 @@ from conftest import (
     default_get_urls,
     is_presigned_url,
     remove_dynamic_props,
+    with_uncontrolled_get_urls,
 )
 
 pytestmark = [
@@ -647,7 +648,7 @@ def test_Create_Flow_Segment_POST_201_with_get_urls_same_store(
             "event_type": "flows/segments_added",
             "event": {
                 "flow_id": stub_multi_flow["id"],
-                "segments": [segment],
+                "segments": [with_uncontrolled_get_urls(segment)],
             },
         },
     )
@@ -724,7 +725,7 @@ def test_Create_Flow_Segment_POST_201_with_get_urls_external(
             "event_type": "flows/segments_added",
             "event": {
                 "flow_id": stub_multi_flow["id"],
-                "segments": [segment],
+                "segments": [with_uncontrolled_get_urls(segment)],
             },
         },
     )

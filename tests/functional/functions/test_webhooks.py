@@ -1111,6 +1111,9 @@ def test_segments_added_using_external_storage(
         # Check mandatory fields
         assert "url" in get_url
         assert "label" in get_url
+        # A caller-supplied URL is always marked uncontrolled, as the spec
+        # assumes `controlled` is true when unset
+        assert get_url["controlled"] is False
         # Check verbose option
         if webhook_item.get("verbose_storage", False):
             # None of these should be present as non-managed storage is being used
@@ -1122,7 +1125,6 @@ def test_segments_added_using_external_storage(
             assert "store_type" not in get_url
             assert "default_storage" not in get_url
             assert "storage_id" not in get_url
-            assert "controlled" not in get_url
 
     assert message_body["event"] == event
 

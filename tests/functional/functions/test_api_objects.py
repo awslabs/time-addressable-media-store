@@ -409,10 +409,12 @@ def test_GET_object_returns_empty_flow_references_on_page_past_the_last(
     assert response_body.get("first_referenced_by_flow") == object_data["flow_id"]
     assert response_body.get("timerange") == object_data["timerange"]
     assert response_body.get("key_frame_count") == 2
-    assert response_body.get("get_urls") == [object_data["media_get_url"]]
+    assert response_body.get("get_urls") == [
+        {**object_data["media_get_url"], "controlled": False}
+    ]
     assert response_body.get("init_object") == {
         "id": object_data["init_object_id"],
-        "get_urls": [object_data["init_get_url"]],
+        "get_urls": [{**object_data["init_get_url"], "controlled": False}],
     }
 
 
@@ -446,7 +448,9 @@ def test_GET_init_object_retains_metadata_on_page_past_the_last(
     assert response_body.get("id") == object_data["init_object_id"]
     assert response_body.get("referenced_by_flows") == []
     assert response_body.get("first_referenced_by_flow") == object_data["flow_id"]
-    assert response_body.get("get_urls") == [object_data["init_get_url"]]
+    assert response_body.get("get_urls") == [
+        {**object_data["init_get_url"], "controlled": False}
+    ]
     assert "timerange" not in response_body
     assert "key_frame_count" not in response_body
     assert "init_object" not in response_body
