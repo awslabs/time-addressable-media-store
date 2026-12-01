@@ -1415,3 +1415,83 @@ def test_Create_Profile_POST_400_video_without_frame_rate(
     # Assert
     assert response["statusCode"] == HTTPStatus.BAD_REQUEST.value
     assert "frame_rate MUST be set" in response_body["message"]
+
+
+UNDELIVERABLE_WEBHOOK_FIELDS = [
+    ("url", "file:///etc/passwd", "string_pattern_mismatch"),
+    ("url", "test-url", "string_pattern_mismatch"),
+    ("url", "http://127.0.0.1:9001/\n", "string_pattern_mismatch"),
+    ("api_key_value", "Bearer dummytokenvalue\n", "string_pattern_mismatch"),
+    ("api_key_value", " Bearer dummytokenvalue", "string_pattern_mismatch"),
+]
+
+
+@pytest.mark.parametrize(("field", "value", "error_type"), UNDELIVERABLE_WEBHOOK_FIELDS)
+# pylint: disable=redefined-outer-name
+def test_Register_Webhook_URL_POST_400_undeliverable_fields(
+    lambda_context,
+    api_event_factory,
+    api_service,
+    stub_webhook_basic,
+    field,
+    value,
+    error_type,
+):
+    """
+    Verifies that a POST request is rejected with 400 when the url is not an
+    absolute http(s) URL or the api_key_value is not a valid HTTP header value.
+    """
+    # Arrange
+    event = api_event_factory(
+        "POST",
+        "/service/webhooks",
+        json_body={**stub_webhook_basic, field: value},
+    )
+
+    # Act
+    response = api_service.lambda_handler(event, lambda_context)
+    response_body = json.loads(response["body"])
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.BAD_REQUEST.value
+    assert [(error["loc"], error["type"]) for error in response_body["message"]] == [
+        (["body", field], error_type)
+    ]
+
+
+@pytest.mark.parametrize(("field", "value", "error_type"), UNDELIVERABLE_WEBHOOK_FIELDS)
+# pylint: disable=redefined-outer-name
+def test_Register_Webhook_URL_PUT_400_undeliverable_fields(
+    lambda_context,
+    api_event_factory,
+    api_service,
+    webhook_ids,
+    stub_webhook_basic,
+    field,
+    value,
+    error_type,
+):
+    """
+    Verifies that a PUT request is rejected with 400 when the url is not an
+    absolute http(s) URL or the api_key_value is not a valid HTTP header value.
+    """
+    # Arrange
+    webhook = {
+        **stub_webhook_basic,
+        "id": webhook_ids[0],
+        "status": "created",
+        field: value,
+    }
+    event = api_event_factory(
+        "PUT", f"/service/webhooks/{webhook_ids[0]}", json_body=webhook
+    )
+
+    # Act
+    response = api_service.lambda_handler(event, lambda_context)
+    response_body = json.loads(response["body"])
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.BAD_REQUEST.value
+    assert [(error["loc"], error["type"]) for error in response_body["message"]] == [
+        (["body", field], error_type)
+    ]
