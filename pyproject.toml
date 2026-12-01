@@ -1,6 +1,10 @@
 [tool.bandit]
 exclude_dirs = ["tests"]
 
+[tool.ruff.lint]
+# Match the ruff-check pre-commit hook, which only sorts imports
+select = ["I"]
+
 [project]
 name = "time-addressable-media-store"
 version = "0.0.0"
