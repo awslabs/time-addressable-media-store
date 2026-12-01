@@ -606,3 +606,32 @@ def test_GET_object_handles_invalid_page_parameter(
     # Assert
     assert response["statusCode"] == HTTPStatus.BAD_REQUEST.value
     assert response_body.get("message") == "Invalid page parameter value"
+
+
+@pytest.mark.parametrize(
+    "url", ["file:///etc/passwd", "javascript:alert(1)", "not a url"]
+)
+# pylint: disable=redefined-outer-name
+def test_POST_object_instance_rejects_url_that_is_not_http(
+    lambda_context, api_event_factory, api_objects, test_object_id, url
+):
+    """
+    Verifies that registering an uncontrolled Object instance is rejected with
+    400 when its url is not an absolute http(s) URL.
+    """
+    # Arrange
+    event = api_event_factory(
+        "POST",
+        f"/objects/{test_object_id}/instances",
+        json_body={"label": "external", "url": url},
+    )
+
+    # Act
+    response = api_objects.lambda_handler(event, lambda_context)
+    response_body = json.loads(response["body"])
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.BAD_REQUEST.value
+    assert "string_pattern_mismatch" in {
+        error["type"] for error in response_body["message"]
+    }

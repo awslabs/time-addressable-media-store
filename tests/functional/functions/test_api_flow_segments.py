@@ -140,3 +140,42 @@ def test_DELETE_flow_segments_without_timerange_deletes_all_time(
     assert body["timerange_to_delete"] == "_"
     assert body["timerange_remaining"] == "_"
     assert queued[0]["timerange_remaining"] == "_"
+
+
+# pylint: disable=redefined-outer-name
+def test_POST_flow_segments_rejects_get_url_that_is_not_http(
+    lambda_context,
+    api_event_factory,
+    api_flow_segments,
+    monkeypatch,
+):
+    """
+    Verifies that registering a segment whose get_urls url is not an absolute
+    http(s) URL is rejected with 400 before the Flow is looked up.
+    """
+    # Arrange
+    flow_id = str(uuid.uuid4())
+    monkeypatch.setattr(
+        api_flow_segments,
+        "query_node",
+        lambda *_args: pytest.fail("The request body must be rejected first"),
+    )
+    event = api_event_factory(
+        "POST",
+        f"/flows/{flow_id}/segments",
+        json_body={
+            "object_id": "external-object",
+            "timerange": "[0:0_1:0)",
+            "get_urls": [{"label": "external", "url": "file:///etc/passwd"}],
+        },
+    )
+
+    # Act
+    response = api_flow_segments.lambda_handler(event, lambda_context)
+    response_body = json.loads(response["body"])
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.BAD_REQUEST.value
+    assert "string_pattern_mismatch" in {
+        error["type"] for error in response_body["message"]
+    }

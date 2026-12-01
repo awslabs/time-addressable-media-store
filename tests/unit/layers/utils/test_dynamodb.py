@@ -1546,3 +1546,51 @@ class TestDynamoDB:
 
         assert len(items) == 12
         assert mock_segments_table.query.call_count == 3
+
+    @patch("dynamodb.list_storage_backends")
+    @patch("dynamodb.storage_table")
+    def test_validate_object_id_rejects_storage_backend_get_url_label(
+        self, mock_storage_table, mock_list_storage_backends
+    ):
+        """A new Object's get_urls labels must not already be used by a storage
+        backend."""
+        mock_storage_table.get_item.return_value = {}
+        mock_list_storage_backends.return_value = [
+            {"label": "aws.eu-west-1:s3:Example"}
+        ]
+        segment = Flowsegmentpost(
+            object_id="abc",
+            timerange="[0:0_1:0)",
+            get_urls=[
+                {"label": "aws.eu-west-1:s3:Example", "url": "https://example.com/a.ts"}
+            ],
+        )
+
+        result = dynamodb.validate_object_id(segment, "123")
+
+        assert not result["valid"]
+        assert (
+            result["message"]
+            == "Bad request. A get_urls label is already in use by a storage backend."
+        )
+        assert "claim" not in result
+
+    @patch("dynamodb.list_storage_backends")
+    @patch("dynamodb.storage_table")
+    def test_validate_object_id_accepts_external_get_urls(
+        self, mock_storage_table, mock_list_storage_backends
+    ):
+        """A new Object with an HTTP(S) get_url under its own label is accepted."""
+        mock_storage_table.get_item.return_value = {}
+        mock_list_storage_backends.return_value = [
+            {"label": "aws.eu-west-1:s3:Example"}
+        ]
+        segment = Flowsegmentpost(
+            object_id="abc",
+            timerange="[0:0_1:0)",
+            get_urls=[{"label": "external", "url": "https://example.com/a.ts"}],
+        )
+
+        result = dynamodb.validate_object_id(segment, "123")
+
+        assert result["valid"]

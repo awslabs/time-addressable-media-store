@@ -48,6 +48,7 @@ from schema import (
     Timerange,
     Uuid,
 )
+from schema_extra import ValidatedFlowsegmentpost
 from segment_get_urls import populate_get_urls
 from typing_extensions import Annotated
 from utils import (
@@ -203,7 +204,9 @@ def get_flow_segments_by_id(
 @app.post("/flows/<flowId>/segments")
 @tracer.capture_method(capture_response=False)
 def post_flow_segments_by_id(
-    flow_segment: Annotated[Union[Flowsegmentpost, list[Flowsegmentpost]], Body()],
+    flow_segment: Annotated[
+        Union[ValidatedFlowsegmentpost, list[ValidatedFlowsegmentpost]], Body()
+    ],
     flow_id: Annotated[str, Path(alias="flowId", pattern=UUID_PATTERN)],
 ):
     try:
