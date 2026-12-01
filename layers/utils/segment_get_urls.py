@@ -108,6 +108,15 @@ def get_storage_backends(
     return {k: v for k, v in storage_backends.items() if k in filter_ids}
 
 
+def mark_uncontrolled(get_urls: list[dict]) -> list[dict]:
+    """Returns copies of caller-supplied get_urls marked as uncontrolled.
+
+    The spec says to assume `controlled` is true when it is unset, so URLs that
+    this service does not manage must say so explicitly.
+    """
+    return [{**get_url, "controlled": False} for get_url in get_urls]
+
+
 def verbose_storage_fields(storage_backend: dict) -> dict:
     """Returns the Storage Backend fields added to a verbose get_url, reduced to
     the Storage Backend schema so internal record fields (e.g. bucket_name) are
@@ -200,7 +209,9 @@ def populate_get_urls(
     urls_needing_presigning = set()
     for segment in segments:
         storage_ids = segment.get("storage_ids", [])
-        get_urls = [] if accept_storage_ids else segment.get("get_urls", [])
+        get_urls = (
+            [] if accept_storage_ids else mark_uncontrolled(segment.get("get_urls", []))
+        )
         if not storage_ids and not segment.get("get_urls"):
             if default_storage_backend:
                 get_urls.extend(
@@ -276,7 +287,9 @@ def populate_get_urls(
     for item in init_object_map.values():
         storage_ids = item.get("storage_ids", [])
         get_urls = (
-            [] if accept_storage_ids else list(item.get("uncontrolled_get_urls", []))
+            []
+            if accept_storage_ids
+            else mark_uncontrolled(item.get("uncontrolled_get_urls", []))
         )
         if not storage_ids and not item.get("uncontrolled_get_urls"):
             if default_storage_backend:
