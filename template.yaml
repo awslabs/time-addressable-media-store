@@ -81,6 +81,13 @@ Parameters:
     ConstraintDescription: A valid AWS Lambda Function Arn
     AllowedPattern: ^$|arn:aws[a-z-]*:lambda:[a-z0-9-]+:\d{12}:function:[a-zA-Z0-9-_]+$
 
+  AuthorizerCacheTtl:
+    Description: The number of seconds API Gateway caches each authorization decision, from 0 to 3600. Caching reduces authorizer latency and cost, but a token can keep working for up to this many seconds after it expires. Set to 0 to disable caching, which runs the authorizer on every request.
+    Type: Number
+    Default: 300
+    MinValue: 0
+    MaxValue: 3600
+
 Rules:
   AuthParameterValidation:
     Assertions:
@@ -234,7 +241,7 @@ Resources:
               Context:
                 - httpMethod
                 - resourcePath
-              ReauthorizeEvery: 300
+              ReauthorizeEvery: !Ref AuthorizerCacheTtl
 
   ServiceTable:
     DeletionPolicy: RetainExceptOnCreate
