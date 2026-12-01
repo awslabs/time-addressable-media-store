@@ -848,6 +848,17 @@ def default_get_urls():
     ]
 
 
+def with_uncontrolled_get_urls(segment):
+    """Return the segment as webhook events deliver it, with its caller-supplied
+    get_urls marked uncontrolled (the spec assumes `controlled` is true when unset)."""
+    return {
+        **segment,
+        "get_urls": [
+            {**get_url, "controlled": False} for get_url in segment["get_urls"]
+        ],
+    }
+
+
 def deploy_cloudformation_stack(session, stack_name, template_file):
     """Deploy a CloudFormation stack."""
     template_path = os.path.join(os.path.dirname(__file__), template_file)
