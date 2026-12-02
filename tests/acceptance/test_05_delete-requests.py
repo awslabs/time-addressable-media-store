@@ -338,7 +338,6 @@ def test_Delete_Flow_DELETE_202_VIDEO(
                 },
             }
             for n in range(len(media_objects[:-2]))
-            if n not in (3, 4)
         ],
     )
 
