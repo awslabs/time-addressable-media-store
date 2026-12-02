@@ -1013,7 +1013,6 @@ def handle_validation_error(ex: RequestValidationError):
     raise_validation_error(ex, app.current_event.http_method)
 
 
-@tracer.capture_method(capture_response=False)
 def get_put_url(content_type, storage_backend, presigned, object_id=None):
     if object_id is None:
         object_id = str(uuid.uuid4())
