@@ -1147,8 +1147,31 @@ def set_flow_collection(
 
 
 @tracer.capture_method(capture_response=False)
-def update_flow_segments_updated(flow_id: str) -> None:
-    """Update the segments_updated field on the specified Flow"""
+def flow_event_resources(flow: dict) -> list:
+    """Event resources for a Flow record read in the same query as the write.
+
+    The Flow's collected_by comes from the record itself rather than a second
+    lookup, so the resources route the event by the same state its body shows.
+    """
+    return [
+        f"tams:flow:{flow['id']}",
+        f"tams:source:{flow['source_id']}",
+        *{f"tams:flow-collected-by:{c_id}" for c_id in flow.get("collected_by", [])},
+        *{
+            f"tams:source-collected-by:{s_id}"
+            for s_id in get_source_collected_by(flow["source_id"])
+        },
+    ]
+
+
+@tracer.capture_method(capture_response=False)
+def update_flow_segments_updated(flow_id: str) -> list | None:
+    """Update the segments_updated field on the specified Flow.
+
+    Returns the resources of the flows/updated event so callers can publish
+    related events for the same Flow without resolving them again, or None if
+    the Flow does not exist.
+    """
     try:
         item_dict = set_node_property_base(
             "flow",
@@ -1159,25 +1182,14 @@ def update_flow_segments_updated(flow_id: str) -> None:
                 .strftime(constants.DATETIME_FORMAT)
             },
         )
-        publish_event(
-            "flows/updated",
-            {"flow": item_dict},
-            enhance_resources(
-                [
-                    f"tams:flow:{item_dict['id']}",
-                    f"tams:source:{item_dict['source_id']}",
-                    *set(
-                        f"tams:flow-collected-by:{c_id}"
-                        for c_id in item_dict.get("collected_by", [])
-                    ),
-                ]
-            ),
-        )
+        resources = flow_event_resources(item_dict)
+        publish_event("flows/updated", {"flow": item_dict}, resources)
+        return resources
     except ValueError:
         # The set_node_property_base function will throw an exception
         # if specified flow does not exist. When setting the segments_updated
         # field in the database don't need to worry if the flow does not exist.
-        return
+        return None
 
 
 @tracer.capture_method(capture_response=False)

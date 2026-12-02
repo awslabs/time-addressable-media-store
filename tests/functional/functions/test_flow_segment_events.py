@@ -267,13 +267,13 @@ def test_segment_registration_events(
 @pytest.mark.parametrize(
     ("segment_count", "flow_collected_by", "expected_queries"),
     [
-        # Read the Flow, then per Segment: write segments_updated, and look up
-        # Source collected-by for each event, plus Flow collected-by for each
-        # event when the Flow is in no collection.
-        pytest.param(1, [], 6, id="single-flow-uncollected"),
-        pytest.param(1, PARENT_FLOW_IDS, 4, id="single-flow-collected"),
-        pytest.param(2, [], 11, id="bulk-flow-uncollected"),
-        pytest.param(2, PARENT_FLOW_IDS, 7, id="bulk-flow-collected"),
+        # Read the Flow, then per Segment: write segments_updated and look up
+        # Source collected-by once. Both events share the resources, and the
+        # Flow's collected-by comes from the write's own result.
+        pytest.param(1, [], 3, id="single-flow-uncollected"),
+        pytest.param(1, PARENT_FLOW_IDS, 3, id="single-flow-collected"),
+        pytest.param(2, [], 5, id="bulk-flow-uncollected"),
+        pytest.param(2, PARENT_FLOW_IDS, 5, id="bulk-flow-collected"),
     ],
 )
 def test_segment_registration_neptune_query_count(
@@ -372,15 +372,6 @@ def test_collection_change_before_segments_updated_write(
     assert set(flows_updated["resources"]) == set(segments_added["resources"])
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Known issue (#166): for a Flow in no collection, collected_by is read "
-        "again after the segments_updated write, so flows/updated can route by "
-        "newer state than its body shows. Taking the resources from the write's "
-        "own result fixes this; remove this marker when it does."
-    ),
-)
 def test_collection_change_after_segments_updated_write(
     lambda_context,
     api_event_factory,
@@ -461,9 +452,9 @@ def test_update_flow_segments_updated_ignores_missing_flow(
 @pytest.mark.parametrize(
     ("flow_collected_by", "expected_queries"),
     [
-        # Write segments_updated, look up Source collected-by, and look up Flow
-        # collected-by when the Flow is in no collection.
-        pytest.param([], 3, id="flow-uncollected"),
+        # Write segments_updated and look up Source collected-by. The Flow's
+        # collected-by comes from the write's own result.
+        pytest.param([], 2, id="flow-uncollected"),
         pytest.param(PARENT_FLOW_IDS, 2, id="flow-collected"),
     ],
 )
