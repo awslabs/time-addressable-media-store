@@ -830,6 +830,17 @@ def create_storage_label():
     return f"aws.{REGION}:s3:{STORE_NAME}"
 
 
+def wait_until(fetch, done, timeout=180, interval=2):
+    """Poll fetch() until done(result) is true or the timeout passes, and
+    return the last result for the caller to assert on."""
+    deadline = time.monotonic() + timeout
+    result = fetch()
+    while not done(result) and time.monotonic() < deadline:
+        time.sleep(interval)
+        result = fetch()
+    return result
+
+
 def is_presigned_url(url):
     """Return True if the URL carries SigV4 presigning query parameters."""
     return "x-amz-signature=" in url.lower()
