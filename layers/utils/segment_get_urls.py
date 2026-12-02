@@ -1,4 +1,3 @@
-import concurrent.futures
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -10,7 +9,6 @@ from utils import direct_s3_url, generate_presigned_url, model_dump, tags_match
 tracer = Tracer()
 
 
-@tracer.capture_method(capture_response=False)
 def create_presigned_get_url(s3_url: str) -> tuple[str, str]:
     """Generate a presigned URL for S3 object access.
 
@@ -29,7 +27,6 @@ def create_presigned_get_url(s3_url: str) -> tuple[str, str]:
     return (s3_url, url)
 
 
-@tracer.capture_method(capture_response=False)
 def create_direct_s3_get_url(
     object_id: str, storage_backend: dict[str, str], include_storage_id: bool
 ) -> dict[str, str]:
@@ -54,8 +51,13 @@ def create_direct_s3_get_url(
 
 
 @tracer.capture_method(capture_response=False)
-def create_presigned_urls_parallel(url_set: set[str]) -> dict[str, str]:
-    """Generate presigned URLs in parallel using ThreadPoolExecutor.
+def create_presigned_urls(url_set: set[str]) -> dict[str, str]:
+    """Generate presigned URLs for a set of S3 URLs.
+
+    Signing happens locally with no network call, so it is CPU-bound: a thread
+    pool cannot run it in parallel under the GIL and only adds overhead. The
+    per-URL functions are not traced, as an X-Ray subsegment for every URL
+    costs more than the signing; this function's trace shows the total.
 
     Args:
         url_set: Set of s3 URLs to generate presigned URLs for
@@ -63,17 +65,7 @@ def create_presigned_urls_parallel(url_set: set[str]) -> dict[str, str]:
     Returns:
         Dict mapping original URLs to presigned URLs
     """
-    # Asynchronous call to pre-signed url API
-    with concurrent.futures.ThreadPoolExecutor() as executor:
-        futures = []
-        for s3_url in url_set:
-            futures.append(executor.submit(create_presigned_get_url, s3_url))
-    # Build dict of returned urls
-    url_mapping = {}
-    for future in futures:
-        key, url = future.result()
-        url_mapping[key] = url
-    return url_mapping
+    return dict(create_presigned_get_url(s3_url) for s3_url in url_set)
 
 
 @tracer.capture_method(capture_response=False)
@@ -124,7 +116,6 @@ def verbose_storage_fields(storage_backend: dict) -> dict:
     return model_dump(Storagebackend(**storage_backend))
 
 
-@tracer.capture_method(capture_response=False)
 def create_segment_access_urls(
     segment: dict,
     storage_backend: dict,
@@ -250,7 +241,7 @@ def populate_get_urls(
         )
         segment["get_urls"] = get_urls
     # Generate presigned urls for all unique urls needed
-    presigned_url_mapping = create_presigned_urls_parallel(urls_needing_presigning)
+    presigned_url_mapping = create_presigned_urls(urls_needing_presigning)
     # Update the url for the presigned get_urls present
     for segment in segments:
         get_urls = []
@@ -332,9 +323,7 @@ def populate_get_urls(
         if get_url.get("presigned", False)
     }
     if init_urls_needing_presigning:
-        init_presigned_mapping = create_presigned_urls_parallel(
-            init_urls_needing_presigning
-        )
+        init_presigned_mapping = create_presigned_urls(init_urls_needing_presigning)
         for item in init_object_map.values():
             item["get_urls"] = [
                 (

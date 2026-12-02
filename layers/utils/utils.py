@@ -229,7 +229,6 @@ def require_auth_classes_tag_update_permission(
         )
 
 
-@tracer.capture_method(capture_response=False)
 def model_dump(
     model: BaseModel | list[BaseModel],
     preserve_empty_list_fields: set[str] | None = None,
@@ -294,7 +293,6 @@ def pop_outliers(timerange: TimeRange, items: list) -> list:
     ]
 
 
-@tracer.capture_method(capture_response=False)
 def remove_null(obj: dict | list) -> None:
     """Removes null and other "empty" keys from a dict/list recursively"""
     if isinstance(obj, list):
@@ -377,7 +375,6 @@ def parse_tag_parameters(
     return (values, exists)
 
 
-@tracer.capture_method(capture_response=False)
 def tags_match(item_tags: dict, tag_values: dict, tag_exists: dict) -> bool:
     """Return True if an item's tags satisfy the given value and existence filters.
 
@@ -405,7 +402,6 @@ def tags_match(item_tags: dict, tag_values: dict, tag_exists: dict) -> bool:
     return True
 
 
-@tracer.capture_method(capture_response=False)
 def json_number(x: any) -> float | int:
     """Returns a numeric value as the int of float based upon whether it contains a decimal point"""
     f = float(x)
@@ -414,7 +410,6 @@ def json_number(x: any) -> float | int:
     return f
 
 
-@tracer.capture_method(capture_response=False)
 def serialise_neptune_obj(obj: dict, key_prefix: str = "") -> dict:
     """Return a new dict with properties of type dict/list serialised into string"""
     serialised = {}
@@ -428,7 +423,6 @@ def serialise_neptune_obj(obj: dict, key_prefix: str = "") -> dict:
     return serialised
 
 
-@tracer.capture_method(capture_response=False)
 def deserialise_neptune_obj(obj: dict) -> dict:
     """Return a new dict with serialised properties deserialised into dict/list"""
     deserialised = {}
@@ -463,7 +457,6 @@ def deserialise_neptune_obj(obj: dict) -> dict:
     return deserialised
 
 
-@tracer.capture_method(capture_response=False)
 def parse_essence_parameter(
     key: str, value, essence_properties: dict, where_literals: list
 ) -> None:
@@ -571,7 +564,6 @@ def raise_validation_error(ex: RequestValidationError, http_method: str) -> None
     raise BadRequestError(errors)  # 400
 
 
-@tracer.capture_method(capture_response=False)
 def filter_dict(obj: dict, keys: set) -> dict:
     """Returns a dictionary with specific keys removed"""
     return {k: v for k, v in obj.items() if k not in keys}
@@ -604,7 +596,6 @@ def put_message(queue: str, item: dict, delay_seconds: int = 0) -> None:
     )
 
 
-@tracer.capture_method(capture_response=False)
 def generate_presigned_url(
     method: str, bucket: str, key: str, **kwargs: None | dict
 ) -> str:
@@ -621,7 +612,6 @@ def generate_presigned_url(
     return url
 
 
-@tracer.capture_method(capture_response=False)
 def direct_s3_url(bucket_name: str, region: str, object_id: str) -> str:
     """Builds a direct (non-presigned) S3 object URL."""
     return f"https://{bucket_name}.s3.{region}.amazonaws.com/{object_id}"
@@ -645,7 +635,6 @@ def generate_failed_segment(
     )
 
 
-@tracer.capture_method(capture_response=False)
 def get_default_value(value) -> dict | list | None:
     """Return appropriate default value based on input type."""
     if isinstance(value, dict):
@@ -656,19 +645,16 @@ def get_default_value(value) -> dict | list | None:
         return None
 
 
-@tracer.capture_method(capture_response=False)
 def opencypher_property_name(name: str) -> str:
     """Returns a safe OpenCypher property name, wrapping in backticks and escaping existing backticks if needed."""
     return f"`{name.replace('`', '``')}`"
 
 
-@tracer.capture_method(capture_response=False)
 def deserialize_tags_dict(tags_dict: dict) -> dict:
     """Deserialize all values in a tags dictionary"""
     return {key: json.loads(value) for key, value in tags_dict.items()}
 
 
-@tracer.capture_method(capture_response=False)
 def serialise_tags_dict(tags: dict, key_prefix: str = "") -> dict:
     """Return a new dict with tag values always serialised into JSON strings"""
     serialised = {}
