@@ -358,3 +358,70 @@ def test_registration_cannot_reuse_object_marked_for_deletion(
     assert "Item" not in segments_table.get_item(
         Key={"flow_id": flow_id, "timerange_end": 999_999_999}
     )
+
+
+# pylint: disable=redefined-outer-name
+def test_GET_segments_ends_page_early_when_it_would_be_too_large(
+    lambda_context, api_event_factory, api_flow_segments, monkeypatch, segments_table
+):
+    """
+    Verifies that a page of segments too large to return ends early with a
+    continuation key, that following the keys returns every segment once, and
+    that HEAD still describes the page as stored.
+    """
+    # pylint: disable=import-outside-toplevel
+    import constants
+
+    # Arrange
+    flow_id = str(uuid.uuid4())
+    timerange_ends = []
+    for n in range(5):
+        timerange_end = (n + 1) * 1_000_000_000 - 1
+        timerange_ends.append(timerange_end)
+        segments_table.put_item(
+            Item={
+                "flow_id": flow_id,
+                "timerange": f"[{n}:0_{n + 1}:0)",
+                "timerange_start": n * 1_000_000_000,
+                "timerange_end": timerange_end,
+                "object_id": str(uuid.uuid4()),
+                "get_urls": [
+                    {"label": "external", "url": "https://example.com/" + "a" * 1000}
+                ],
+            }
+        )
+    monkeypatch.setattr(api_flow_segments, "check_node_exists", lambda *_args: True)
+    # About two of these segments fit in the budget
+    monkeypatch.setattr(constants, "MAX_RESPONSE_ITEMS_BYTES", 2500)
+
+    # Act
+    pages = []
+    page_key = None
+    while True:
+        query_params = {"limit": "5"}
+        if page_key:
+            query_params["page"] = page_key
+        event = api_event_factory(
+            "GET", f"/flows/{flow_id}/segments", query_params=query_params
+        )
+        response = api_flow_segments.lambda_handler(event, lambda_context)
+        headers = {k: v[0] for k, v in response["multiValueHeaders"].items()}
+        pages.append((json.loads(response["body"]), headers))
+        page_key = headers.get("X-Paging-NextKey")
+        if not page_key or len(pages) > 5:
+            break
+    head_event = api_event_factory(
+        "HEAD", f"/flows/{flow_id}/segments", query_params={"limit": "5"}
+    )
+    head_response = api_flow_segments.lambda_handler(head_event, lambda_context)
+
+    # Assert
+    first_body, first_headers = pages[0]
+    assert len(first_body) < 5
+    assert first_headers["X-Paging-Count"] == str(len(first_body))
+    assert first_headers["X-Paging-NextKey"] == str(timerange_ends[len(first_body) - 1])
+    assert first_headers["X-Paging-Limit"] == "5"
+    returned = [item["timerange"] for body, _ in pages for item in body]
+    assert returned == [f"[{n}:0_{n + 1}:0)" for n in range(5)]
+    assert "X-Paging-NextKey" not in pages[-1][1]
+    assert head_response["multiValueHeaders"]["X-Paging-Count"] == ["5"]

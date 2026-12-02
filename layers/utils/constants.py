@@ -1,6 +1,10 @@
 DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 DEFAULT_PAGE_LIMIT = 30
 MAX_PAGE_LIMIT = 300
+# A Lambda response can be at most 6 MB. A list page whose items would exceed
+# this budget ends early with a continuation key; the remaining ~1 MB covers
+# the response headers and the rest of the Lambda proxy response.
+MAX_RESPONSE_ITEMS_BYTES = 5_000_000
 # Upper bound on the number of raw Neptune pages GET /flows will scan while the
 # timerange post-filter is discarding every result. Prevents a store full of
 # non-matching Flows from stalling the request past the API Gateway 29s limit.

@@ -950,3 +950,29 @@ class TestUtils:
         result = utils.generate_link_url(event, "30")
 
         assert result == '<https://api.example.com/Prod/flows?page=30>; rel="next"'
+
+    @pytest.mark.parametrize(
+        ("sizes", "max_bytes", "expected"),
+        [
+            # Nothing to count
+            ([], 100, 0),
+            # Everything fits
+            ([10, 10, 10], 1000, 3),
+            # The third item would pass the budget, so the page ends before it
+            ([400, 400, 400], 1000, 2),
+            # A first item over the budget is still counted, so paging moves on
+            ([5000, 10], 1000, 1),
+        ],
+    )
+    def test_count_items_within_response_size(self, sizes, max_bytes, expected):
+        items = [{"data": "x" * size} for size in sizes]
+
+        assert utils.count_items_within_response_size(items, max_bytes) == expected
+
+    def test_count_items_within_response_size_includes_escaping(self):
+        # Quotes are escaped when the body is embedded in the Lambda response,
+        # so an item full of quotes takes about twice its JSON length
+        item = {"data": '"' * 400}
+
+        assert len(json.dumps(item)) < 1000
+        assert utils.count_items_within_response_size([item, item], 1000) == 1

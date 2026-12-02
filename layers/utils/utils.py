@@ -280,6 +280,24 @@ def parse_timerange(value: str) -> TimeRange:
 
 
 @tracer.capture_method(capture_response=False)
+def count_items_within_response_size(items: list, max_bytes: int | None = None) -> int:
+    """Returns how many leading items fit within max_bytes of a Lambda response.
+
+    Each item is measured as JSON, then escaped as it is once the response body
+    is embedded in the Lambda proxy response. At least one item is always
+    counted, so paging always moves forward.
+    """
+    if max_bytes is None:
+        max_bytes = constants.MAX_RESPONSE_ITEMS_BYTES
+    total = 0
+    for count, item in enumerate(items):
+        total += len(json.dumps(json.dumps(item, default=str)))
+        if count > 0 and total > max_bytes:
+            return count
+    return len(items)
+
+
+@tracer.capture_method(capture_response=False)
 def pop_outliers(timerange: TimeRange, items: list) -> list:
     """Return only the items whose timerange is completely covered by the supplied TimeRange.
 

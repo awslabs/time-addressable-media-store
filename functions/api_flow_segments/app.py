@@ -54,6 +54,7 @@ from segment_get_urls import populate_get_urls
 from typing_extensions import Annotated
 from utils import (
     base_delete_request_dict,
+    count_items_within_response_size,
     generate_failed_segment,
     generate_link_url,
     model_dump,
@@ -145,17 +146,7 @@ def get_flow_segments_by_id(
         args["ExclusiveStartKey"] = query["LastEvaluatedKey"]
         query = segments_table.query(**args)
         items.extend(query["Items"][: args["Limit"] - len(items)])
-    match len(items):
-        case 0:
-            custom_headers["X-Paging-Timerange"] = "()"
-        case 1:
-            custom_headers["X-Paging-Timerange"] = items[0]["timerange"]
-        case _:
-            custom_headers["X-Paging-Timerange"] = str(
-                TimeRange.from_str(items[0]["timerange"]).extend_to_encompass_timerange(
-                    TimeRange.from_str(items[-1]["timerange"])
-                )
-            )
+    custom_headers["X-Paging-Timerange"] = get_paging_timerange(items)
     if "LastEvaluatedKey" in query:
         next_key = (
             items[-1]["timerange_end"]
@@ -194,12 +185,41 @@ def get_flow_segments_by_id(
         storage_backend_tag_exists=sb_tag_exists,
     )
     schema_items = [Flowsegment(**item) for item in items]
+    body = model_dump(schema_items)
+    # A page too large for a Lambda response would fail with 502, so end it
+    # early and let the client continue from the last item returned. HEAD
+    # describes the page as stored, as it returns before get_urls are built.
+    kept = count_items_within_response_size(body)
+    if kept < len(body):
+        body = body[:kept]
+        items = items[:kept]
+        next_key = str(items[-1]["timerange_end"])
+        custom_headers["X-Paging-Timerange"] = get_paging_timerange(items)
+        custom_headers["X-Paging-NextKey"] = next_key
+        custom_headers["Link"] = generate_link_url(app.current_event, next_key)
+        custom_headers["X-Paging-Limit"] = str(args["Limit"])
+        custom_headers["X-Paging-Count"] = str(kept)
     return Response(
         status_code=HTTPStatus.OK.value,  # 200
         content_type=content_types.APPLICATION_JSON,
-        body=model_dump(schema_items),
+        body=body,
         headers=custom_headers,
     )
+
+
+def get_paging_timerange(items: list) -> str:
+    """Returns the timerange covered by a page of segments"""
+    match len(items):
+        case 0:
+            return "()"
+        case 1:
+            return items[0]["timerange"]
+        case _:
+            return str(
+                TimeRange.from_str(items[0]["timerange"]).extend_to_encompass_timerange(
+                    TimeRange.from_str(items[-1]["timerange"])
+                )
+            )
 
 
 @app.post("/flows/<flowId>/segments")
