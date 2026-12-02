@@ -179,3 +179,98 @@ def test_POST_flow_segments_rejects_get_url_that_is_not_http(
     assert "string_pattern_mismatch" in {
         error["type"] for error in response_body["message"]
     }
+
+
+# pylint: disable=redefined-outer-name
+def test_concurrent_registration_cannot_overwrite_a_segment(
+    api_flow_segments, monkeypatch, segments_table, storage_table
+):
+    """
+    Verifies that a registration which passed the overlap check before another
+    request wrote a segment with the same timerange end is rejected, leaving
+    the existing segment and the new Object's allocation unchanged.
+    """
+    # Arrange
+    flow_id = str(uuid.uuid4())
+    existing_object_id = str(uuid.uuid4())
+    new_object_id = str(uuid.uuid4())
+    existing_segment = {
+        "flow_id": flow_id,
+        "timerange_end": 9_999_999_999,
+        "timerange_start": 0,
+        "timerange": "[0:0_10:0)",
+        "object_id": existing_object_id,
+    }
+    segments_table.put_item(Item=existing_segment)
+    storage_table.put_item(
+        Item={"id": new_object_id, "flow_id": flow_id, "expire_at": 4_102_444_800}
+    )
+    # The other request's segment was written after this one's overlap check
+    monkeypatch.setattr(
+        api_flow_segments, "check_overlapping_segments", lambda *_args: False
+    )
+    segment = Flowsegmentpost(object_id=new_object_id, timerange="[5:0_10:0)")
+
+    # Act
+    result = api_flow_segments.process_single_segment({"id": flow_id}, segment)
+
+    # Assert
+    assert result.error.summary == (
+        "Bad request. The timerange of the segment MUST NOT overlap any other "
+        "segment in the same Flow."
+    )
+    stored_segment = segments_table.get_item(
+        Key={"flow_id": flow_id, "timerange_end": 9_999_999_999}
+    )["Item"]
+    assert stored_segment["object_id"] == existing_object_id
+    # The claim was not applied, so the allocation still expires
+    assert "expire_at" in storage_table.get_item(Key={"id": new_object_id})["Item"]
+
+
+# pylint: disable=redefined-outer-name
+def test_registration_fails_when_object_removed_before_write(
+    api_flow_segments, monkeypatch, segments_table, storage_table
+):
+    """
+    Verifies that a registration whose Object record is removed between
+    validation and the write is rejected, and that neither the segment nor a
+    partial Object record is written.
+    """
+    # Arrange
+    flow_id = str(uuid.uuid4())
+    object_id = str(uuid.uuid4())
+    # Validation saw an allocation that has since expired and been removed
+    monkeypatch.setattr(
+        api_flow_segments,
+        "validate_object_id",
+        lambda *_args: {
+            "valid": True,
+            "storage_id": None,
+            "init_object_id": None,
+            "init_storage_id": None,
+            "object_timerange": "[0:0_1:0)",
+            "message": None,
+            "claim": [
+                {
+                    "op": "update",
+                    "key": {"id": object_id},
+                    "UpdateExpression": "REMOVE expire_at SET timerange = :timerange",
+                    "ExpressionAttributeValues": {":timerange": "[0:0_1:0)"},
+                }
+            ],
+        },
+    )
+    segment = Flowsegmentpost(object_id=object_id, timerange="[0:0_1:0)")
+
+    # Act
+    result = api_flow_segments.process_single_segment({"id": flow_id}, segment)
+
+    # Assert
+    assert result.error.summary == (
+        "Bad request. The Object was changed by another request while this "
+        "segment was being registered."
+    )
+    assert "Item" not in segments_table.get_item(
+        Key={"flow_id": flow_id, "timerange_end": 999_999_999}
+    )
+    assert "Item" not in storage_table.get_item(Key={"id": object_id})

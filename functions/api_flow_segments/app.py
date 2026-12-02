@@ -23,13 +23,14 @@ from aws_lambda_powertools.logging import correlation_paths
 from aws_lambda_powertools.utilities.typing import LambdaContext
 from boto3.dynamodb.conditions import And, Attr, Key
 from dynamodb import (
+    SegmentWriteConflict,
     TimeRangeBoundary,
-    commit_object_claim,
     delete_flow_segments,
     get_key_and_args,
     get_timerange_expression,
     segments_table,
     validate_object_id,
+    write_segment_and_claim,
 )
 from mediatimestamp.immutable import TimeRange
 from neptune import (
@@ -389,10 +390,6 @@ def process_single_segment(flow: dict, flow_segment: Flowsegmentpost) -> None:
             item_dict["timerange"],
             "Bad request. The timerange of the segment MUST NOT overlap any other segment in the same Flow.",
         )
-    # All validation has passed, so it is now safe to claim the Object(s). This
-    # must happen after every check above so a rejected request never mutates
-    # (claims) an Object in storage.
-    commit_object_claim(validation.get("claim"))
     item_dict["timerange_start"] = segment_timerange.start.to_nanosec() + (
         0 if segment_timerange.includes_start() else 1
     )
@@ -410,9 +407,24 @@ def process_single_segment(flow: dict, flow_segment: Flowsegmentpost) -> None:
         and validation["object_timerange"] != item_dict["timerange"]
     ):
         item_dict["object_timerange"] = validation["object_timerange"]
-    segments_table.put_item(
-        Item={**item_dict, "flow_id": flow["id"]}, ReturnValues="ALL_OLD"
+    # All validation has passed, so write the segment and claim the Object(s)
+    # together. A concurrent registration may have passed the same checks, so
+    # the write refuses to replace an existing segment row.
+    conflict = write_segment_and_claim(
+        {**item_dict, "flow_id": flow["id"]}, validation.get("claim")
     )
+    if conflict == SegmentWriteConflict.SEGMENT:
+        return generate_failed_segment(
+            flow_segment.object_id,
+            item_dict["timerange"],
+            "Bad request. The timerange of the segment MUST NOT overlap any other segment in the same Flow.",
+        )
+    if conflict == SegmentWriteConflict.OBJECT:
+        return generate_failed_segment(
+            flow_segment.object_id,
+            item_dict["timerange"],
+            "Bad request. The Object was changed by another request while this segment was being registered.",
+        )
     # Route flows/segments_added the same way as the flows/updated event just
     # published, reusing its resources instead of resolving them again.
     resources = update_flow_segments_updated(flow["id"])
