@@ -420,7 +420,7 @@ def test_GET_segments_ends_page_early_when_it_would_be_too_large(
     assert len(first_body) < 5
     assert first_headers["X-Paging-Count"] == str(len(first_body))
     assert first_headers["X-Paging-NextKey"] == str(timerange_ends[len(first_body) - 1])
-    assert first_headers["X-Paging-Limit"] == "5"
+    assert first_headers["X-Paging-Limit"] == str(len(first_body))
     returned = [item["timerange"] for body, _ in pages for item in body]
     assert returned == [f"[{n}:0_{n + 1}:0)" for n in range(5)]
     assert "X-Paging-NextKey" not in pages[-1][1]

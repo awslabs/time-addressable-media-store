@@ -197,7 +197,9 @@ def get_flow_segments_by_id(
         custom_headers["X-Paging-Timerange"] = get_paging_timerange(items)
         custom_headers["X-Paging-NextKey"] = next_key
         custom_headers["Link"] = generate_link_url(app.current_event, next_key)
-        custom_headers["X-Paging-Limit"] = str(args["Limit"])
+        # The limit actually used for this page, which the spec allows to be
+        # lower than requested when the request was too high
+        custom_headers["X-Paging-Limit"] = str(kept)
         custom_headers["X-Paging-Count"] = str(kept)
     return Response(
         status_code=HTTPStatus.OK.value,  # 200
