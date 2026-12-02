@@ -34,7 +34,6 @@ def post_event(
     )
 
 
-@tracer.capture_method(capture_response=False)
 def filter_webhook_get_urls(get_urls, item, storage_mapping):
     """Apply a webhook's get_urls filters (accept_get_urls, accept_storage_ids,
     presigned, verbose_storage) to a list of get_urls, mirroring the
