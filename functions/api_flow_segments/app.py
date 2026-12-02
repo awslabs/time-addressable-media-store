@@ -413,11 +413,12 @@ def process_single_segment(flow: dict, flow_segment: Flowsegmentpost) -> None:
     segments_table.put_item(
         Item={**item_dict, "flow_id": flow["id"]}, ReturnValues="ALL_OLD"
     )
-    update_flow_segments_updated(flow["id"])
-    publish_event(
-        "flows/segments_added",
-        {"flow_id": flow["id"], "segments": [item_dict]},
-        enhance_resources(
+    # Route flows/segments_added the same way as the flows/updated event just
+    # published, reusing its resources instead of resolving them again.
+    resources = update_flow_segments_updated(flow["id"])
+    if resources is None:
+        # The Flow was deleted part-way through the request
+        resources = enhance_resources(
             [
                 f"tams:flow:{flow['id']}",
                 f"tams:source:{flow['source_id']}",
@@ -426,5 +427,9 @@ def process_single_segment(flow: dict, flow_segment: Flowsegmentpost) -> None:
                     for c_id in flow.get("collected_by", [])
                 ),
             ]
-        ),
+        )
+    publish_event(
+        "flows/segments_added",
+        {"flow_id": flow["id"], "segments": [item_dict]},
+        list(resources),
     )
