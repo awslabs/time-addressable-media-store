@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import time
 import urllib.parse
 import uuid
 from collections import defaultdict
@@ -65,6 +66,8 @@ def base_delete_request_dict(
         "status": "created",
         "flow_id": flow_id,
         "created_by": get_username(request_context),
+        # Internal; carried on the SQS message only (see merge_delete_request)
+        constants.DELETE_REQUEST_ACCEPTED_AT: time.time_ns(),
     }
 
 
