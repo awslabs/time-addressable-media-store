@@ -44,6 +44,13 @@ class TimeRangeBoundary(Enum):
     END = "end"
 
 
+class SegmentWriteConflict(Enum):
+    """The write in write_segment_and_claim whose condition failed."""
+
+    SEGMENT = "segment"
+    OBJECT = "object"
+
+
 @tracer.capture_method(capture_response=False)
 def delete_segment_items(
     items: list[dict], object_ids: set[str], resources: list | None = None
@@ -404,9 +411,10 @@ def validate_object_id(segment: Flowsegmentpost, flow_id: str) -> dict:
     """Validate object_id can be used with flow_id.
 
     Performs NO writes. Any storage mutations required on success are returned
-    in the `claim` list for the caller to apply via commit_object_claim, and
-    only after all validation (including overlap and init_segments consistency
-    checks) has passed, so that a rejected request never claims an Object.
+    in the `claim` list for the caller to apply with write_segment_and_claim,
+    together with the segment and only after all validation (including overlap
+    and init_segments consistency checks) has passed, so that a rejected request
+    never claims an Object.
     """
     get_item = storage_table.get_item(Key={"id": segment.object_id})
     storage_item = get_item.get("Item")
@@ -589,21 +597,74 @@ def validate_object_id(segment: Flowsegmentpost, flow_id: str) -> dict:
 
 
 @tracer.capture_method(capture_response=False)
-def commit_object_claim(claim: list | None) -> None:
-    """Apply the storage writes returned by validate_object_id.
+def write_segment_and_claim(
+    segment_item: dict, claim: list | None
+) -> SegmentWriteConflict | None:
+    """Write a Flow Segment and apply its Object claim in one transaction.
 
-    Called only after all validation has passed, so a rejected request never
-    mutates (claims) an Object.
+    The segment is written only if no segment row with the same key exists, so
+    a concurrent registration can never overwrite one. The claim writes returned
+    by validate_object_id are applied in the same transaction, so an Object is
+    never claimed unless its segment is written. Called only after all
+    validation has passed.
+
+    Returns None on success, or which write failed its condition.
+
+    The resource's client converts plain Python values to DynamoDB types, as
+    the Table methods do, so items are passed as plain dicts.
     """
+    transact_items = [
+        {
+            "Put": {
+                "TableName": segments_table.name,
+                "Item": segment_item,
+                "ConditionExpression": "attribute_not_exists(flow_id)",
+            }
+        }
+    ]
     for write in claim or []:
         if write["op"] == "put":
-            storage_table.put_item(Item=write["item"])
-        elif write["op"] == "update":
-            storage_table.update_item(
-                Key=write["key"],
-                UpdateExpression=write["UpdateExpression"],
-                ExpressionAttributeValues=write["ExpressionAttributeValues"],
+            # A new Object record, which a concurrent registration must not
+            # have created in the meantime
+            transact_items.append(
+                {
+                    "Put": {
+                        "TableName": storage_table.name,
+                        "Item": write["item"],
+                        "ConditionExpression": "attribute_not_exists(#id)",
+                        "ExpressionAttributeNames": {"#id": "id"},
+                    }
+                }
             )
+        elif write["op"] == "update":
+            # An existing Object record, which must not have been removed (for
+            # example by its allocation expiring) in the meantime
+            transact_items.append(
+                {
+                    "Update": {
+                        "TableName": storage_table.name,
+                        "Key": write["key"],
+                        "UpdateExpression": write["UpdateExpression"],
+                        "ExpressionAttributeValues": write["ExpressionAttributeValues"],
+                        "ConditionExpression": "attribute_exists(#id)",
+                        "ExpressionAttributeNames": {"#id": "id"},
+                    }
+                }
+            )
+    try:
+        dynamodb.meta.client.transact_write_items(TransactItems=transact_items)
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "TransactionCanceledException":
+            raise
+        codes = [
+            reason.get("Code") for reason in e.response.get("CancellationReasons", [])
+        ]
+        if codes and codes[0] == "ConditionalCheckFailed":
+            return SegmentWriteConflict.SEGMENT
+        if "ConditionalCheckFailed" in codes[1:]:
+            return SegmentWriteConflict.OBJECT
+        raise
+    return None
 
 
 @tracer.capture_method(capture_response=False)
