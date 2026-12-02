@@ -1289,6 +1289,7 @@ Resources:
                 - dynamodb:GetItem
                 - dynamodb:PutItem
                 - dynamodb:UpdateItem
+                - dynamodb:ConditionCheckItem
               Resource:
                 - !GetAtt FlowStorageTable.Arn
             - Effect: Allow
@@ -1727,6 +1728,7 @@ Resources:
           SERVICE_TABLE: !Ref ServiceTable
           SEGMENTS_TABLE: !Ref FlowSegmentsTable
           STORAGE_TABLE: !Ref FlowStorageTable
+          S3_QUEUE_URL: !Ref CleanupS3Queue
       Policies:
         - Version: "2012-10-17"
           Statement:
@@ -1736,6 +1738,11 @@ Resources:
               Resource:
                 - !Sub ${FlowSegmentsTable.Arn}/index/object-id-index
                 - !Sub ${FlowSegmentsTable.Arn}/index/init-object-id-index
+            - Effect: Allow
+              Action:
+                - sqs:SendMessage
+              Resource:
+                - !GetAtt CleanupS3Queue.Arn
             - Effect: Allow
               Action:
                 - dynamodb:GetItem

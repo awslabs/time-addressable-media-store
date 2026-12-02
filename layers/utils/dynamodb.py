@@ -629,7 +629,8 @@ def write_segment_and_claim(
     The segment is written only if no segment row with the same key exists, so
     a concurrent registration can never overwrite one. The claim writes returned
     by validate_object_id are applied in the same transaction, so an Object is
-    never claimed unless its segment is written. Called only after all
+    never claimed unless its segment is written. Every Object the segment uses
+    must not be marked for deletion by object cleanup. Called only after all
     validation has passed.
 
     Returns None on success, or which write failed its condition.
@@ -648,8 +649,14 @@ def write_segment_and_claim(
             }
         }
     ]
+    not_deleting = {
+        "ConditionExpression": "attribute_not_exists(#deleting)",
+        "ExpressionAttributeNames": {"#deleting": constants.OBJECT_DELETING},
+    }
+    claimed_ids = set()
     for write in claim or []:
         if write["op"] == "put":
+            claimed_ids.add(write["item"]["id"])
             # A new Object record, which a concurrent registration must not
             # have created in the meantime
             transact_items.append(
@@ -663,8 +670,10 @@ def write_segment_and_claim(
                 }
             )
         elif write["op"] == "update":
+            claimed_ids.add(write["key"]["id"])
             # An existing Object record, which must not have been removed (for
-            # example by its allocation expiring) in the meantime
+            # example by its allocation expiring) or marked for deletion in the
+            # meantime
             transact_items.append(
                 {
                     "Update": {
@@ -672,8 +681,25 @@ def write_segment_and_claim(
                         "Key": write["key"],
                         "UpdateExpression": write["UpdateExpression"],
                         "ExpressionAttributeValues": write["ExpressionAttributeValues"],
-                        "ConditionExpression": "attribute_exists(#id)",
-                        "ExpressionAttributeNames": {"#id": "id"},
+                        "ConditionExpression": "attribute_exists(#id) AND attribute_not_exists(#deleting)",
+                        "ExpressionAttributeNames": {
+                            "#id": "id",
+                            "#deleting": constants.OBJECT_DELETING,
+                        },
+                    }
+                }
+            )
+    # A reused Object has no claim write, so check it separately. A transaction
+    # cannot touch the same row twice, so claimed Objects are already covered.
+    for object_id in (segment_item["object_id"], segment_item.get("init_object_id")):
+        if object_id and object_id not in claimed_ids:
+            claimed_ids.add(object_id)
+            transact_items.append(
+                {
+                    "ConditionCheck": {
+                        "TableName": storage_table.name,
+                        "Key": {"id": object_id},
+                        **not_deleting,
                     }
                 }
             )
