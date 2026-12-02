@@ -28,6 +28,11 @@ MIN_OBJECT_TIMEOUT_SECS = 3600
 MIN_PRESIGNED_URL_TIMEOUT_SECS = 3600
 SERVICE_INFO_ID = "1"
 DDB_MAX_RETRIES = 3
+# Internal fields, never returned by the API. A segment row records when it was
+# written and a delete request when it was accepted (both epoch nanoseconds),
+# so a delete request only removes segments that existed when it was accepted.
+SEGMENT_WRITTEN_AT = "written_at"
+DELETE_REQUEST_ACCEPTED_AT = "accepted_at"
 # MUST match maxReceiveCount on DeleteRequestQueue's RedrivePolicy in template.yaml.
 # On the final receive the worker records the error on the delete request.
 DELETE_REQUEST_MAX_RECEIVE_COUNT = 3
