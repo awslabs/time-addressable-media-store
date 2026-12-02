@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import time
 from datetime import datetime
 from enum import Enum
 from functools import lru_cache
@@ -53,7 +54,10 @@ class SegmentWriteConflict(Enum):
 
 @tracer.capture_method(capture_response=False)
 def delete_segment_items(
-    items: list[dict], object_ids: set[str], resources: list | None = None
+    items: list[dict],
+    object_ids: set[str],
+    resources: list | None = None,
+    written_before: int | None = None,
 ) -> dict | None:
     """Loop supplied items and delete, early return on error, append to object_ids supplied on success.
 
@@ -61,8 +65,18 @@ def delete_segment_items(
     required when the Flow is being deleted, as its source/collection edges are
     gone by then and webhook filtering on them would fail. Otherwise resources
     are resolved per flow_id.
+
+    When `written_before` is set (a delete request's accepted time), a segment
+    row is only deleted if it was written at or before then, so a segment
+    registered while the request is in progress is kept. Rows without a write
+    time predate it being recorded, so are treated as existing.
     """
     delete_error = None
+    condition = {}
+    if written_before is not None:
+        condition["ConditionExpression"] = Attr(
+            constants.SEGMENT_WRITTEN_AT
+        ).not_exists() | Attr(constants.SEGMENT_WRITTEN_AT).lte(written_before)
     for item in items:
         key = {
             "flow_id": item["flow_id"],
@@ -72,6 +86,7 @@ def delete_segment_items(
             delete_item = segments_table.delete_item(
                 Key=key,
                 ReturnValues="ALL_OLD",
+                **condition,
             )
             if "Attributes" in delete_item:
                 object_ids.add((item["object_id"], tuple(item.get("storage_ids", []))))
@@ -92,6 +107,9 @@ def delete_segment_items(
                     ),
                 )
         except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                # Registered after the delete request was accepted, so keep it
+                continue
             delete_error = {
                 "type": e.response["Error"]["Code"],
                 "summary": e.response["Error"]["Message"],
@@ -307,9 +325,13 @@ def delete_flow_segments(
 
     `resources` is forwarded to delete_segment_items for the
     flows/segments_deleted events; see that function for why it is required when
-    the Flow is being deleted.
+    the Flow is being deleted. For a delete request, only segments written
+    before it was accepted are deleted.
     """
     delete_error = None
+    written_before = (
+        item_dict.get(constants.DELETE_REQUEST_ACCEPTED_AT) if item_dict else None
+    )
     args = get_key_and_args(flow_id, parameters)
     args["Limit"] = constants.DELETE_BATCH_SIZE
     query = segments_table.query(**args)
@@ -321,6 +343,7 @@ def delete_flow_segments(
             query["Items"],
             object_ids,
             resources,
+            written_before,
         )
         update_flow_segments_updated(flow_id)
     # Continue with deletes if no errors, more records available and more than specified milliseconds remain of runtime
@@ -338,6 +361,7 @@ def delete_flow_segments(
                 query["Items"],
                 object_ids,
                 resources,
+                written_before,
             )
             update_flow_segments_updated(flow_id)
     # Add affected object_ids to the SQS queue for potential S3 cleanup
@@ -617,7 +641,9 @@ def write_segment_and_claim(
         {
             "Put": {
                 "TableName": segments_table.name,
-                "Item": segment_item,
+                # The write time lets a delete request skip segments registered
+                # after it was accepted (see delete_segment_items)
+                "Item": {**segment_item, constants.SEGMENT_WRITTEN_AT: time.time_ns()},
                 "ConditionExpression": "attribute_not_exists(flow_id)",
             }
         }

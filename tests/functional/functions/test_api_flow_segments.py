@@ -140,6 +140,9 @@ def test_DELETE_flow_segments_without_timerange_deletes_all_time(
     assert body["timerange_to_delete"] == "_"
     assert body["timerange_remaining"] == "_"
     assert queued[0]["timerange_remaining"] == "_"
+    # The accepted time travels on the message but is not part of the response
+    assert queued[0]["accepted_at"] > 0
+    assert "accepted_at" not in body
 
 
 # pylint: disable=redefined-outer-name
@@ -274,3 +277,47 @@ def test_registration_fails_when_object_removed_before_write(
         Key={"flow_id": flow_id, "timerange_end": 999_999_999}
     )
     assert "Item" not in storage_table.get_item(Key={"id": object_id})
+
+
+# pylint: disable=redefined-outer-name
+def test_registered_segment_records_write_time_without_returning_it(
+    lambda_context, api_event_factory, api_flow_segments, monkeypatch, segments_table
+):
+    """
+    Verifies that a registered segment row records when it was written, for
+    delete requests, and that the write time is not returned by the API.
+    """
+    # pylint: disable=import-outside-toplevel
+    import constants
+
+    # Arrange
+    flow_id = str(uuid.uuid4())
+    object_id = str(uuid.uuid4())
+    monkeypatch.setattr(
+        api_flow_segments, "update_flow_segments_updated", lambda _id: []
+    )
+    monkeypatch.setattr(api_flow_segments, "publish_event", lambda *_args: None)
+    monkeypatch.setattr(api_flow_segments, "check_node_exists", lambda *_args: True)
+    segment = Flowsegmentpost(
+        object_id=object_id,
+        timerange="[0:0_1:0)",
+        get_urls=[{"label": "external", "url": f"https://example.com/{object_id}"}],
+    )
+
+    # Act
+    result = api_flow_segments.process_single_segment(
+        {"id": flow_id, "source_id": str(uuid.uuid4())}, segment
+    )
+    event = api_event_factory("GET", f"/flows/{flow_id}/segments")
+    response = api_flow_segments.lambda_handler(event, lambda_context)
+
+    # Assert
+    assert result is None
+    stored = segments_table.get_item(
+        Key={"flow_id": flow_id, "timerange_end": 999_999_999}
+    )["Item"]
+    assert stored[constants.SEGMENT_WRITTEN_AT] > 0
+    assert response["statusCode"] == HTTPStatus.OK.value
+    returned = json.loads(response["body"])
+    assert [item["object_id"] for item in returned] == [object_id]
+    assert constants.SEGMENT_WRITTEN_AT not in returned[0]

@@ -199,3 +199,66 @@ def test_success_does_not_set_error_status(
 
     assert response["batchItemFailures"] == []
     assert merged == []
+
+
+# pylint: disable=redefined-outer-name
+def test_delete_request_keeps_segments_written_after_it_was_accepted(
+    sqs_delete_requests,
+    lambda_context,
+    delete_request_body,
+    segments_table,
+    monkeypatch,
+):
+    """
+    Verifies that a delete request only removes segments that existed when it
+    was accepted. A segment registered while the request is in progress is
+    kept, and a segment written before write times were recorded is removed.
+    """
+    # pylint: disable=import-outside-toplevel
+    import dynamodb
+
+    # Arrange
+    flow_id = delete_request_body["flow_id"]
+    accepted_at = 1_000_000_000
+    rows = [
+        ("[0:0_1:0)", 999_999_999, {constants.SEGMENT_WRITTEN_AT: accepted_at - 1}),
+        ("[1:0_2:0)", 1_999_999_999, {}),  # written before write times existed
+        ("[2:0_3:0)", 2_999_999_999, {constants.SEGMENT_WRITTEN_AT: accepted_at + 1}),
+    ]
+    for timerange, timerange_end, extra in rows:
+        segments_table.put_item(
+            Item={
+                "flow_id": flow_id,
+                "timerange": timerange,
+                "timerange_start": timerange_end - 999_999_999,
+                "timerange_end": timerange_end,
+                "object_id": str(uuid.uuid4()),
+                **extra,
+            }
+        )
+    merged = []
+    monkeypatch.setattr(
+        sqs_delete_requests, "set_node_property_base", lambda *_args: {}
+    )
+    monkeypatch.setattr(dynamodb, "merge_delete_request", merged.append)
+    monkeypatch.setattr(dynamodb, "update_flow_segments_updated", lambda _id: None)
+    monkeypatch.setattr(dynamodb, "enhance_resources", lambda resources: resources)
+    monkeypatch.setattr(dynamodb, "publish_event", lambda *_args: None)
+    monkeypatch.setattr(dynamodb, "put_message_batches", lambda *_args: None)
+    body = {
+        **delete_request_body,
+        "timerange_to_delete": "_",
+        "timerange_remaining": "_",
+        constants.DELETE_REQUEST_ACCEPTED_AT: accepted_at,
+    }
+
+    # Act
+    sqs_delete_requests.process_delete_request(body, lambda_context)
+
+    # Assert
+    remaining = segments_table.query(
+        KeyConditionExpression="flow_id = :flow_id",
+        ExpressionAttributeValues={":flow_id": flow_id},
+    )["Items"]
+    assert [item["timerange"] for item in remaining] == ["[2:0_3:0)"]
+    assert merged[-1]["status"] == "done"
