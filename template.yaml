@@ -434,6 +434,20 @@ Resources:
     Properties:
       VisibilityTimeout: 900
       MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt CleanupS3QueueDLQ.Arn
+        maxReceiveCount: 3
+
+  CleanupS3QueueDLQ:
+    Type: AWS::SQS::Queue
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_27
+            comment: Encryption not required
+    Properties:
+      VisibilityTimeout: 900
+      MessageRetentionPeriod: 1209600
 
   ExpiredStorageCleanupPipeRole:
     Type: AWS::IAM::Role
@@ -496,7 +510,7 @@ Resources:
     Properties:
       KmsMasterKeyId: alias/aws/sqs
       VisibilityTimeout: 900
-      MessageRetentionPeriod: 86400
+      MessageRetentionPeriod: 1209600
 
   WebhooksErrorQueue:
     Type: AWS::SQS::Queue
@@ -504,6 +518,16 @@ Resources:
       KmsMasterKeyId: alias/aws/sqs
       VisibilityTimeout: 30
       MessageRetentionPeriod: 86400
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt WebhooksErrorQueueDLQ.Arn
+        maxReceiveCount: 3
+
+  WebhooksErrorQueueDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      KmsMasterKeyId: alias/aws/sqs
+      VisibilityTimeout: 30
+      MessageRetentionPeriod: 1209600
 
   WebhooksDeliveryQueueDLQAlarm:
     Type: AWS::CloudWatch::Alarm
@@ -537,7 +561,7 @@ Resources:
     Properties:
       KmsMasterKeyId: alias/aws/sqs
       VisibilityTimeout: 900
-      MessageRetentionPeriod: 86400
+      MessageRetentionPeriod: 1209600
 
   EventBus:
     Type: AWS::Events::EventBus
