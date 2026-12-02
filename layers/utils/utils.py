@@ -595,11 +595,12 @@ def publish_event(detail_type: str, details: dict, resources) -> None:
 
 
 @tracer.capture_method(capture_response=False)
-def put_message(queue: str, item: dict) -> None:
-    """Publishs a message to SQS"""
+def put_message(queue: str, item: dict, delay_seconds: int = 0) -> None:
+    """Publishs a message to SQS, optionally delaying its delivery"""
     sqs.send_message(
         QueueUrl=queue,
         MessageBody=json.dumps(item),
+        DelaySeconds=delay_seconds,
     )
 
 
