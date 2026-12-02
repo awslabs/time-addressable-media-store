@@ -33,6 +33,13 @@ DDB_MAX_RETRIES = 3
 # so a delete request only removes segments that existed when it was accepted.
 SEGMENT_WRITTEN_AT = "written_at"
 DELETE_REQUEST_ACCEPTED_AT = "accepted_at"
+# Internal field on a storage row, never returned by the API. Object cleanup
+# sets it (epoch nanoseconds) when it finds no segment using the Object, and
+# segment registration will not reuse the Object while it is set. Cleanup then
+# re-checks after OBJECT_CLEANUP_RECHECK_DELAY_SECS, once the object-id indexes
+# have caught up, and deletes the media only if still nothing uses it.
+OBJECT_DELETING = "deleting"
+OBJECT_CLEANUP_RECHECK_DELAY_SECS = 60
 # MUST match maxReceiveCount on DeleteRequestQueue's RedrivePolicy in template.yaml.
 # On the final receive the worker records the error on the delete request.
 DELETE_REQUEST_MAX_RECEIVE_COUNT = 3

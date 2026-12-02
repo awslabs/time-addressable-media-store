@@ -1,4 +1,3 @@
-import time
 from collections import deque
 
 import pytest
@@ -8,6 +7,7 @@ from conftest import (
     REGION,
     assert_headers_present,
     assert_json_response,
+    wait_until,
 )
 
 pytestmark = [
@@ -678,47 +678,35 @@ def test_FlowSegments_Table_Empty(session, stack):
 
 
 def test_FlowStorage_Table_Empty(session, stack):
-    time.sleep(3)  # Wait to allow for SQS queue to be processed.
     # Arrange
     dynamodb = session.resource("dynamodb", region_name=REGION)
     storage_table = dynamodb.Table(stack["outputs"]["FlowStorageTable"])
     # Act
-    scan = storage_table.scan(ProjectionExpression="id")
+    # Object cleanup deletes unused media only after a delayed re-check (about
+    # a minute), so wait for the table to reach its final state
+    items = wait_until(
+        lambda: storage_table.scan(ProjectionExpression="id")["Items"],
+        lambda items: len(items) <= 12,
+    )
     # Assert
-    assert 12 == len(scan["Items"])
+    assert 12 == len(items)
     with storage_table.batch_writer() as batch:
-        for item in scan["Items"]:
+        for item in items:
             batch.delete_item(Key=item)
 
 
 def test_S3_Bucket_Empty(session, stack):
     # Arrange
-    sqs = session.client("sqs", region_name=REGION)
-    queue_attributes = sqs.get_queue_attributes(
-        QueueUrl=stack["outputs"]["CleanupS3QueueUrl"],
-        AttributeNames=[
-            "ApproximateNumberOfMessages",
-            "ApproximateNumberOfMessagesNotVisible",
-            "ApproximateNumberOfMessagesDelayed",
-        ],
-    )
-    total_messages = sum(map(int, queue_attributes["Attributes"].values()))
-    while total_messages > 0:
-        time.sleep(1)  # Wait to allow for SQS queue to be processed.
-        queue_attributes = sqs.get_queue_attributes(
-            QueueUrl=stack["outputs"]["CleanupS3QueueUrl"],
-            AttributeNames=[
-                "ApproximateNumberOfMessages",
-                "ApproximateNumberOfMessagesNotVisible",
-                "ApproximateNumberOfMessagesDelayed",
-            ],
-        )
-        total_messages = sum(map(int, queue_attributes["Attributes"].values()))
     bucket_name = stack["outputs"]["MediaStorageBucket"]
     s3 = session.resource("s3", region_name=REGION)
     bucket = s3.Bucket(bucket_name)
     # Act
-    objects_list = bucket.objects.all()
+    # Object cleanup deletes unused media only after a delayed re-check (about
+    # a minute), so wait for the bucket to reach its final state
+    objects = wait_until(
+        lambda: list(bucket.objects.all()),
+        lambda objects: len(objects) <= 3,
+    )
     # Assert
-    assert 3 == len(list(objects_list))
-    objects_list.delete()
+    assert 3 == len(objects)
+    bucket.objects.all().delete()

@@ -423,7 +423,7 @@ def process_single_segment(flow: dict, flow_segment: Flowsegmentpost) -> None:
         return generate_failed_segment(
             flow_segment.object_id,
             item_dict["timerange"],
-            "Bad request. The Object was changed by another request while this segment was being registered.",
+            "Bad request. The Object is being deleted, or was changed by another request while this segment was being registered.",
         )
     # Route flows/segments_added the same way as the flows/updated event just
     # published, reusing its resources instead of resolving them again.
