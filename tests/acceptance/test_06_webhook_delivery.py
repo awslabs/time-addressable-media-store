@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 pytestmark = [
     pytest.mark.usefixtures("webhook_events_collected"),
     pytest.mark.acceptance,
+    pytest.mark.webhooks,
     pytest.mark.skipif(
         not WEBHOOK_VERIFICATION_ENABLED, reason="Webhook verification is disabled"
     ),

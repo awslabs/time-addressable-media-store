@@ -69,6 +69,14 @@ Parameters:
       - "No"
     Default: "Yes"
 
+  EnableWebhooks:
+    Description: Configure whether the API offers webhooks. When set to No, the webhook endpoints return 404 and the webhook functions and queues are not deployed. Events are still published to the EventBus.
+    Type: String
+    AllowedValues:
+      - "Yes"
+      - "No"
+    Default: "Yes"
+
   JwtIssuerUrl:
     Description: '[Optional] The url for the issuer of the JWT tokens you wish to authenticate with. Leave this blank if you wish to deploy Cognito for auth.'
     Type: String
@@ -114,6 +122,8 @@ Conditions:
   AllowCustomDns4: !And [!Not [!Condition CreateVpc], !Not [!Equals [!Ref DnsServerCidr4, ""]]]
 
   CreateWaf: !Equals [!Ref DeployWaf, "Yes"]
+
+  WebhooksEnabled: !Equals [!Ref EnableWebhooks, "Yes"]
 
   CreateLambdaAuthorizer: !Equals [!Ref LambdaAuthorizerArn, ""]
 
@@ -224,6 +234,7 @@ Resources:
         service_version: !Sub
           - aws.${ServiceVersion}
           - ServiceVersion: !FindInMap [Solution, Constants, ServiceVersion]
+        webhooks_enabled: !Ref EnableWebhooks
       Cors:
         AllowMethods: '''*'''
         AllowHeaders: '''Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'''
@@ -497,6 +508,7 @@ Resources:
 
   WebhooksDeliveryQueue:
     Type: AWS::SQS::Queue
+    Condition: WebhooksEnabled
     Properties:
       KmsMasterKeyId: alias/aws/sqs
       VisibilityTimeout: 900
@@ -507,6 +519,7 @@ Resources:
 
   WebhooksDeliveryQueueDLQ:
     Type: AWS::SQS::Queue
+    Condition: WebhooksEnabled
     Properties:
       KmsMasterKeyId: alias/aws/sqs
       VisibilityTimeout: 900
@@ -514,6 +527,7 @@ Resources:
 
   WebhooksErrorQueue:
     Type: AWS::SQS::Queue
+    Condition: WebhooksEnabled
     Properties:
       KmsMasterKeyId: alias/aws/sqs
       VisibilityTimeout: 30
@@ -524,6 +538,7 @@ Resources:
 
   WebhooksErrorQueueDLQ:
     Type: AWS::SQS::Queue
+    Condition: WebhooksEnabled
     Properties:
       KmsMasterKeyId: alias/aws/sqs
       VisibilityTimeout: 30
@@ -531,6 +546,7 @@ Resources:
 
   WebhooksDeliveryQueueDLQAlarm:
     Type: AWS::CloudWatch::Alarm
+    Condition: WebhooksEnabled
     Properties:
       AlarmDescription: TAMS Webhooks DLQ Queue has visible messages
       MetricName: ApproximateNumberOfMessagesVisible
@@ -1507,10 +1523,63 @@ Resources:
             Path: /flow-delete-requests/{request-id}
             Method: Get
 
+  WebhooksFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      ManagedPolicyArns: !If
+        - WebhooksEnabled
+        - - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+          - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
+          - !Sub arn:${AWS::Partition}:iam::aws:policy/AWSXrayWriteOnlyAccess
+        - !Ref AWS::NoValue
+      Policies: !If
+        - WebhooksEnabled
+        - - PolicyName: WebhooksFunctionRolePolicy0
+            PolicyDocument:
+              Version: "2012-10-17"
+              Statement:
+                - Effect: Allow
+                  Action:
+                    - dynamodb:Query
+                    - dynamodb:GetItem
+                  Resource:
+                    - !GetAtt ServiceTable.Arn
+                - Effect: Allow
+                  Action:
+                    - neptune-db:ReadDataViaQuery
+                    - neptune-db:WriteDataViaQuery
+                    - neptune-db:DeleteDataViaQuery
+                  Resource: !Sub arn:${AWS::Partition}:neptune-db:${AWS::Region}:${AWS::AccountId}:${NeptuneStack.Outputs.ClusterResourceId}/*
+                  Condition:
+                    StringEquals:
+                      neptune-db:QueryLanguage: OpenCypher
+                - Effect: Allow
+                  Action:
+                    - s3:GetObject
+                  Resource:
+                    - !Sub ${MediaStorageBucket.Arn}/*
+                - Effect: Allow
+                  Action:
+                    - sqs:SendMessage
+                  Resource:
+                    - !GetAtt WebhooksDeliveryQueue.Arn
+        - !Ref AWS::NoValue
+
   WebhooksFunction:
     Type: AWS::Serverless::Function
+    Condition: WebhooksEnabled
     Properties:
       CodeUri: functions/webhooks/
+      Role: !GetAtt WebhooksFunctionRole.Arn
       Layers:
         - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
         - !Ref UtilsLayer
@@ -1522,34 +1591,6 @@ Resources:
           NEPTUNE_ENDPOINT: !GetAtt NeptuneStack.Outputs.Endpoint
           SERVICE_TABLE: !Ref ServiceTable
           WEBHOOKS_QUEUE_URL: !Ref WebhooksDeliveryQueue
-      Policies:
-        - Version: "2012-10-17"
-          Statement:
-            - Effect: Allow
-              Action:
-                - dynamodb:Query
-                - dynamodb:GetItem
-              Resource:
-                - !GetAtt ServiceTable.Arn
-            - Effect: Allow
-              Action:
-                - neptune-db:ReadDataViaQuery
-                - neptune-db:WriteDataViaQuery
-                - neptune-db:DeleteDataViaQuery
-              Resource: !Sub arn:${AWS::Partition}:neptune-db:${AWS::Region}:${AWS::AccountId}:${NeptuneStack.Outputs.ClusterResourceId}/*
-              Condition:
-                StringEquals:
-                  neptune-db:QueryLanguage: OpenCypher
-            - Effect: Allow
-              Action:
-                - s3:GetObject
-              Resource:
-                - !Sub ${MediaStorageBucket.Arn}/*
-            - Effect: Allow
-              Action:
-                - sqs:SendMessage
-              Resource:
-                - !GetAtt WebhooksDeliveryQueue.Arn
       Events:
         EventBridge:
           Type: EventBridgeRule
@@ -1562,6 +1603,7 @@ Resources:
 
   WebhooksDeliveryFunction:
     Type: AWS::Serverless::Function
+    Condition: WebhooksEnabled
     Properties:
       VpcConfig: !Ref AWS::NoValue
       CodeUri: functions/webhooks_delivery/
@@ -1595,6 +1637,7 @@ Resources:
 
   WebhooksErrorFunction:
     Type: AWS::Serverless::Function
+    Condition: WebhooksEnabled
     Properties:
       CodeUri: functions/webhooks_error/
       Layers:
