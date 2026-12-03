@@ -79,6 +79,9 @@ def filter_webhook_get_urls(get_urls, item, storage_mapping):
 def lambda_handler(event: EventBridgeEvent, context: LambdaContext):
     event = EventBridgeEvent(event)
     schema_items = get_matching_webhooks(event)
+    # Nothing to deliver, so skip the storage lookups and get_urls below
+    if not schema_items:
+        return
     storage_mapping = {}
     if event.detail_type == "flows/segments_added":
         default_storage_backend = get_default_storage_backend()
