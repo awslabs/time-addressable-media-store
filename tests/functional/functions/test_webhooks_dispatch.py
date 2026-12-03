@@ -133,6 +133,33 @@ def test_no_matching_webhook_sends_nothing(
     assert not drain_webhooks_queue()
 
 
+def test_no_matching_webhook_skips_segment_preparation(
+    lambda_context, webhooks, mock_neptune_client, monkeypatch
+):
+    """With no matching webhook, a flows/segments_added event is not prepared
+    for delivery: no storage backend lookups and no get_urls are built."""
+    # Arrange
+    mock_neptune_client.execute_open_cypher_query.return_value = {"results": []}
+    for name in (
+        "get_default_storage_backend",
+        "get_storage_backend",
+        "populate_get_urls",
+    ):
+        monkeypatch.setattr(
+            webhooks,
+            name,
+            lambda *_args, _name=name, **_kwargs: pytest.fail(
+                f"{_name} must not run when no webhook matches"
+            ),
+        )
+
+    # Act
+    webhooks.lambda_handler(segments_added_event(), lambda_context)
+
+    # Assert
+    assert not drain_webhooks_queue()
+
+
 @pytest.mark.parametrize("make_event", EVENT_CASES)
 def test_matching_started_webhook_receives_event(
     lambda_context, webhooks, mock_neptune_client, make_event
