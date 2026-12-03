@@ -86,7 +86,7 @@ def test_Service_Information_HEAD_200(api_client_cognito):
     assert_json_response(response, 200, empty_body=True)
 
 
-def test_Service_Information_GET_200(api_client_cognito):
+def test_Service_Information_GET_200(api_client_cognito, webhooks_enabled):
     # Arrange
     path = "/service"
     # Act
@@ -100,7 +100,10 @@ def test_Service_Information_GET_200(api_client_cognito):
     assert "type" in response_json
     assert "api_version" in response_json
     assert "service_version" in response_json
-    assert "event_stream_mechanisms" in response_json
+    if webhooks_enabled:
+        assert [{"name": "webhooks"}] == response_json["event_stream_mechanisms"]
+    else:
+        assert "event_stream_mechanisms" not in response_json
     assert "min_object_timeout" in response_json
     assert "min_presigned_url_timeout" in response_json
 
@@ -139,6 +142,7 @@ def test_Update_Service_Information_POST_400(api_client_cognito):
     assert 0 < len(response_json["message"])
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_POST_201_create(
     api_client_cognito, stub_webhook_basic, webhook_ids
 ):
@@ -158,6 +162,7 @@ def test_Register_Webhook_URL_POST_201_create(
     assert {**stub_webhook_basic, "status": "created"} == response_json
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_POST_201_create_tags(
     api_client_cognito, stub_webhook_tags, webhook_ids
 ):
@@ -177,6 +182,7 @@ def test_Register_Webhook_URL_POST_201_create_tags(
     assert {**stub_webhook_tags, "status": "created"} == response_json
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_POST_201_create_empty_events(
     api_client_cognito, stub_webhook_basic, webhook_ids
 ):
@@ -197,6 +203,7 @@ def test_Register_Webhook_URL_POST_201_create_empty_events(
     assert {**webhook, "status": "created"} == {**response_json, "events": []}
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_POST_400_invalid_json(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -214,6 +221,7 @@ def test_Register_Webhook_URL_POST_400_invalid_json(api_client_cognito):
     assert response_json["message"][0]["type"] == "json_invalid"
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_POST_400_missing_url(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -234,6 +242,7 @@ def test_Register_Webhook_URL_POST_400_missing_url(api_client_cognito):
     assert response_json["message"][0]["loc"] == ["body", "url"]
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_POST_400_invalid_events(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -254,6 +263,7 @@ def test_Register_Webhook_URL_POST_400_invalid_events(api_client_cognito):
     assert response_json["message"][0]["type"] == "enum"
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_HEAD_200(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -266,6 +276,7 @@ def test_List_Webhook_URLs_HEAD_200(api_client_cognito):
     assert_json_response(response, 200, empty_body=True)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_HEAD_200_tag_name(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -277,6 +288,7 @@ def test_List_Webhook_URLs_HEAD_200_tag_name(api_client_cognito):
     assert_json_response(response, 200, empty_body=True)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_HEAD_200_tag_name_not_found(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -288,6 +300,7 @@ def test_List_Webhook_URLs_HEAD_200_tag_name_not_found(api_client_cognito):
     assert_json_response(response, 200, empty_body=True)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_HEAD_200_tag_exists_name_true(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -299,6 +312,7 @@ def test_List_Webhook_URLs_HEAD_200_tag_exists_name_true(api_client_cognito):
     assert_json_response(response, 200, empty_body=True)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_HEAD_200_tag_exists_name_false(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -310,6 +324,7 @@ def test_List_Webhook_URLs_HEAD_200_tag_exists_name_false(api_client_cognito):
     assert_json_response(response, 200, empty_body=True)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_HEAD_200_limit(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -322,6 +337,7 @@ def test_List_Webhook_URLs_HEAD_200_limit(api_client_cognito):
     )
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_HEAD_200_page(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -331,6 +347,7 @@ def test_List_Webhook_URLs_HEAD_200_page(api_client_cognito):
     assert_json_response(response, 200, empty_body=True)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200(
     api_client_cognito,
     webhook_ids,
@@ -362,6 +379,7 @@ def test_List_Webhook_URLs_GET_200(
     } in response_json
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200_sort_by_url(
     api_client_cognito, webhook_ids, webhook_test_data
 ):
@@ -378,6 +396,7 @@ def test_List_Webhook_URLs_GET_200_sort_by_url(
     assert urls == sorted(urls)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200_reverse_order(
     api_client_cognito, webhook_ids, webhook_test_data
 ):
@@ -394,6 +413,7 @@ def test_List_Webhook_URLs_GET_200_reverse_order(
     assert urls == sorted(urls, reverse=True)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200_tag_name(
     api_client_cognito, webhook_ids, stub_webhook_tags
 ):
@@ -414,6 +434,7 @@ def test_List_Webhook_URLs_GET_200_tag_name(
     } in response_json
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200_tag_name_partial(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -427,6 +448,7 @@ def test_List_Webhook_URLs_GET_200_tag_name_partial(api_client_cognito):
     assert 0 == len(response_json)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200_tag_name_not_found(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -440,6 +462,7 @@ def test_List_Webhook_URLs_GET_200_tag_name_not_found(api_client_cognito):
     assert 0 == len(response_json)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200_tag_exists_name_true(
     api_client_cognito, webhook_ids, stub_webhook_tags
 ):
@@ -460,6 +483,7 @@ def test_List_Webhook_URLs_GET_200_tag_exists_name_true(
     } in response_json
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200_tag_exists_name_false(
     api_client_cognito,
     webhook_ids,
@@ -483,6 +507,7 @@ def test_List_Webhook_URLs_GET_200_tag_exists_name_false(
     } in response_json
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_400_tag_exists_name_bad(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -498,6 +523,7 @@ def test_List_Webhook_URLs_GET_400_tag_exists_name_bad(api_client_cognito):
     assert response_json["message"][0]["type"] == "bool_parsing"
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200_limit(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -512,6 +538,7 @@ def test_List_Webhook_URLs_GET_200_limit(api_client_cognito):
     assert 1 == len(response_json)
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_400_limit_bad(api_client_cognito):
     # Arrange
     path = "/service/webhooks"
@@ -525,6 +552,7 @@ def test_List_Webhook_URLs_GET_400_limit_bad(api_client_cognito):
     assert response_json["message"][0]["type"] == "int_parsing"
 
 
+@pytest.mark.webhooks
 def test_List_Webhook_URLs_GET_200_page(api_client_cognito, webhook_test_data):
     # Arrange
     path = "/service/webhooks"
@@ -536,6 +564,7 @@ def test_List_Webhook_URLs_GET_200_page(api_client_cognito, webhook_test_data):
     assert (2 + len(webhook_test_data["webhooks"])) == len(response_json)
 
 
+@pytest.mark.webhooks
 def test_Webhook_Details_HEAD_200(api_client_cognito, webhook_ids):
     # Arrange
     path = f"/service/webhooks/{webhook_ids[0]}"
@@ -548,6 +577,7 @@ def test_Webhook_Details_HEAD_200(api_client_cognito, webhook_ids):
     assert_json_response(response, 200, empty_body=True)
 
 
+@pytest.mark.webhooks
 def test_Webhook_Details_HEAD_404_bad_id(api_client_cognito):
     # Arrange
     path = "/service/webhooks/bad-id"
@@ -560,6 +590,7 @@ def test_Webhook_Details_HEAD_404_bad_id(api_client_cognito):
     assert_json_response(response, 404, empty_body=True)
 
 
+@pytest.mark.webhooks
 def test_Webhook_Details_HEAD_404(api_client_cognito):
     # Arrange
     path = f"/service/webhooks/{ID_404}"
@@ -572,6 +603,7 @@ def test_Webhook_Details_HEAD_404(api_client_cognito):
     assert_json_response(response, 404, empty_body=True)
 
 
+@pytest.mark.webhooks
 def test_Webhook_Details_GET_200(api_client_cognito, webhook_ids, stub_webhook_basic):
     # Arrange
     path = f"/service/webhooks/{webhook_ids[0]}"
@@ -590,6 +622,7 @@ def test_Webhook_Details_GET_200(api_client_cognito, webhook_ids, stub_webhook_b
     } == response_json
 
 
+@pytest.mark.webhooks
 def test_Webhook_Details_GET_404_bad_id(api_client_cognito):
     # Arrange
     path = "/service/webhooks/bad-id"
@@ -604,6 +637,7 @@ def test_Webhook_Details_GET_404_bad_id(api_client_cognito):
     assert "The requested ID in the path is invalid." == response_json["message"]
 
 
+@pytest.mark.webhooks
 def test_Webhook_Details_GET_404(api_client_cognito):
     # Arrange
     path = f"/service/webhooks/{ID_404}"
@@ -620,6 +654,7 @@ def test_Webhook_Details_GET_404(api_client_cognito):
     )
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_PUT_201_update(
     api_client_cognito, webhook_ids, stub_webhook_basic
 ):
@@ -643,6 +678,7 @@ def test_Register_Webhook_URL_PUT_201_update(
     assert webhook == response_json
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_PUT_400_update(api_client_cognito, stub_webhook_basic):
     # Arrange
     path = "/service/webhooks/bad-id"
@@ -661,6 +697,7 @@ def test_Register_Webhook_URL_PUT_400_update(api_client_cognito, stub_webhook_ba
     assert response_json["message"][0]["type"] == "string_pattern_mismatch"
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_PUT_404_update(api_client_cognito, stub_webhook_basic):
     # Arrange
     path = f"/service/webhooks/{ID_404}"
@@ -679,6 +716,7 @@ def test_Register_Webhook_URL_PUT_404_update(api_client_cognito, stub_webhook_ba
     )
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_PUT_400_update_missing_fields(
     api_client_cognito, webhook_ids
 ):
@@ -702,6 +740,7 @@ def test_Register_Webhook_URL_PUT_400_update_missing_fields(
     assert missing_fields == set(msg["loc"][1] for msg in response_json["message"])
 
 
+@pytest.mark.webhooks
 def test_Register_Webhook_URL_DELETE_204(api_client_cognito, webhook_ids):
     for webhook_id in webhook_ids:
         # Arrange
@@ -713,6 +752,46 @@ def test_Register_Webhook_URL_DELETE_204(api_client_cognito, webhook_ids):
         )
         # Assert
         assert_json_response(response, 204, empty_body=True)
+
+
+@pytest.mark.webhooks_disabled
+@pytest.mark.parametrize(
+    "verb, path, send_body",
+    [
+        ("HEAD", "/service/webhooks", False),
+        ("GET", "/service/webhooks", False),
+        ("POST", "/service/webhooks", True),
+        ("HEAD", f"/service/webhooks/{ID_404}", False),
+        ("GET", f"/service/webhooks/{ID_404}", False),
+        ("PUT", f"/service/webhooks/{ID_404}", True),
+        ("DELETE", f"/service/webhooks/{ID_404}", False),
+    ],
+)
+def test_Webhooks_404_when_disabled(
+    api_client_cognito, stub_webhook_basic, verb, path, send_body
+):
+    """With EnableWebhooks=No every webhook endpoint returns 404, as the spec
+    does for a service that does not support webhooks."""
+    # Arrange
+    webhook = {
+        **stub_webhook_basic,
+        "id": ID_404,
+        "status": "created",
+        "api_key_value": "Bearer 21238dksdjqwpqscj9",
+    }
+    # Act
+    response = api_client_cognito.request(
+        verb,
+        path,
+        json=webhook if send_body else None,
+    )
+    # Assert
+    assert_json_response(response, 404, empty_body=verb == "HEAD")
+    if verb != "HEAD":
+        assert (
+            "Webhooks are not supported by this service implementation"
+            == response.json()["message"]
+        )
 
 
 def test_Service_StorageBackends_HEAD_200(api_client_cognito):
