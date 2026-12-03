@@ -60,12 +60,39 @@ from utils import (
     validate_raw_essence_parameters,
 )
 
+
+def webhooks_enabled(event) -> bool:
+    """Whether the stack offers webhooks, from the webhooks_enabled stage
+    variable that the EnableWebhooks template parameter sets. Only "No" turns
+    them off, so webhooks stay on if the variable is missing."""
+    return (event.stage_variables or {}).get("webhooks_enabled") != "No"
+
+
+def reject_webhooks_when_disabled(resolver, next_middleware):
+    """Powertools middleware returning 404 from every webhook endpoint when the
+    stack is deployed with EnableWebhooks=No, as the spec does for a service
+    that does not support webhooks.
+
+    Request validation runs before middlewares, so an invalid request still
+    gets its 400.
+    """
+    event = resolver.current_event
+    is_webhooks_path = event.path == "/service/webhooks" or event.path.startswith(
+        "/service/webhooks/"
+    )
+    if is_webhooks_path and not webhooks_enabled(event):
+        raise NotFoundError(
+            "Webhooks are not supported by this service implementation"
+        )  # 404
+    return next_middleware(resolver)
+
+
 tracer = Tracer()
 logger = Logger()
 app = APIGatewayRestResolver(
     enable_validation=True, cors=CORSConfig(expose_headers=["*"])
 )
-app.use(middlewares=[reject_null_body_fields])
+app.use(middlewares=[reject_webhooks_when_disabled, reject_null_body_fields])
 metrics = Metrics()
 
 record_type = "webhook"
@@ -111,7 +138,8 @@ def get_service():
         ),
         **get_item.get("Item", {}),
     )
-    service.event_stream_mechanisms = [Eventstreamcommon(name="webhooks")]
+    if webhooks_enabled(app.current_event):
+        service.event_stream_mechanisms = [Eventstreamcommon(name="webhooks")]
     return model_dump(service), HTTPStatus.OK.value  # 200
 
 
