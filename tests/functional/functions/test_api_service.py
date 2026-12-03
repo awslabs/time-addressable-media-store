@@ -139,6 +139,93 @@ def test_Service_Information(
         assert "min_presigned_url_timeout" in response_body
 
 
+@pytest.mark.parametrize(
+    ("webhooks_enabled", "expected"),
+    [
+        pytest.param("Yes", [{"name": "webhooks"}], id="enabled"),
+        pytest.param("No", None, id="disabled"),
+        pytest.param(None, [{"name": "webhooks"}], id="stage-variable-missing"),
+    ],
+)
+# pylint: disable=redefined-outer-name
+def test_Service_Information_event_stream_mechanisms(
+    lambda_context, api_event_factory, api_service, webhooks_enabled, expected
+):
+    """
+    Verifies that GET /service lists webhooks in event_stream_mechanisms only
+    when the stack offers them. A missing stage variable counts as enabled.
+    """
+    # Arrange
+    event = api_event_factory("GET", "/service")
+    if webhooks_enabled is None:
+        del event["stageVariables"]["webhooks_enabled"]
+    else:
+        event["stageVariables"]["webhooks_enabled"] = webhooks_enabled
+
+    # Act
+    response = api_service.lambda_handler(event, lambda_context)
+    response_body = json.loads(response["body"])
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.OK.value
+    assert response_body.get("event_stream_mechanisms") == expected
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "send_body"),
+    [
+        ("HEAD", "/service/webhooks", False),
+        ("GET", "/service/webhooks", False),
+        ("POST", "/service/webhooks", True),
+        ("HEAD", "/service/webhooks/{webhook_id}", False),
+        ("GET", "/service/webhooks/{webhook_id}", False),
+        ("PUT", "/service/webhooks/{webhook_id}", True),
+        ("DELETE", "/service/webhooks/{webhook_id}", False),
+    ],
+)
+# pylint: disable=redefined-outer-name
+def test_webhook_endpoints_return_404_when_disabled(
+    lambda_context,
+    api_event_factory,
+    api_service,
+    mock_neptune_client,
+    webhook_ids,
+    stub_webhook_basic,
+    method,
+    path,
+    send_body,
+):
+    """
+    Verifies that with EnableWebhooks=No every webhook endpoint returns 404,
+    as the spec does for a service that does not support webhooks, without
+    reading or writing any webhook. The requests are ones that succeed when
+    webhooks are enabled.
+    """
+    # Arrange
+    webhook = {**stub_webhook_basic, "id": webhook_ids[0], "status": "created"}
+    event = api_event_factory(
+        method,
+        path.format(webhook_id=webhook_ids[0]),
+        json_body={**webhook, "api_key_value": "Bearer dummytokenvalue"}
+        if send_body
+        else None,
+    )
+    event["stageVariables"]["webhooks_enabled"] = "No"
+    mock_neptune_client.execute_open_cypher_query.reset_mock()
+
+    # Act
+    response = api_service.lambda_handler(event, lambda_context)
+    response_body = json.loads(response["body"])
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.NOT_FOUND.value
+    assert (
+        response_body["message"]
+        == "Webhooks are not supported by this service implementation"
+    )
+    mock_neptune_client.execute_open_cypher_query.assert_not_called()
+
+
 # pylint: disable=redefined-outer-name
 def test_Update_Service_Information_POST_200(
     lambda_context, api_event_factory, api_service

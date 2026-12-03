@@ -57,6 +57,25 @@ def stack(session):
 
 @pytest.fixture(scope="session")
 # pylint: disable=redefined-outer-name
+def webhooks_enabled(stack):
+    """Whether the stack under test offers webhooks (the EnableWebhooks
+    parameter). Stacks deployed before the parameter existed offer them."""
+    return stack["parameters"].get("EnableWebhooks", "Yes") == "Yes"
+
+
+@pytest.fixture(autouse=True)
+# pylint: disable=redefined-outer-name
+def skip_for_webhook_setting(request, webhooks_enabled):
+    """Skip tests marked `webhooks` when the stack has EnableWebhooks=No, and
+    tests marked `webhooks_disabled` when it offers webhooks."""
+    if request.node.get_closest_marker("webhooks") and not webhooks_enabled:
+        pytest.skip("The stack under test has EnableWebhooks=No")
+    if request.node.get_closest_marker("webhooks_disabled") and webhooks_enabled:
+        pytest.skip("The stack under test has EnableWebhooks=Yes")
+
+
+@pytest.fixture(scope="session")
+# pylint: disable=redefined-outer-name
 def api_endpoint(stack):
     return stack["outputs"]["ApiEndpoint"]
 
@@ -478,11 +497,13 @@ def webhook_verification_lifecycle(
     stub_video_source,
     stub_multi_flow,
     stub_multi_source,
+    webhooks_enabled,
 ):
     """
     Automated webhook delivery verification lifecycle.
 
     Enabled by default. Disable with: WEBHOOK_VERIFICATION_ENABLED=false
+    Also skipped when the stack under test has EnableWebhooks=No.
 
     Flow:
     1. Deploy webhook-api-gateway stack
@@ -496,7 +517,7 @@ def webhook_verification_lifecycle(
     Note: Event collection happens in webhook_events_collected fixture
     """
 
-    if not WEBHOOK_VERIFICATION_ENABLED:
+    if not WEBHOOK_VERIFICATION_ENABLED or not webhooks_enabled:
         yield
         return
 
@@ -648,9 +669,10 @@ def webhook_expectations():
 
 
 @pytest.fixture(scope="session")
-def webhook_events_collected(session, webhook_test_data):
+# pylint: disable=redefined-outer-name
+def webhook_events_collected(session, webhook_test_data, webhooks_enabled):
     """Collect webhook events from CloudWatch."""
-    if not WEBHOOK_VERIFICATION_ENABLED:
+    if not WEBHOOK_VERIFICATION_ENABLED or not webhooks_enabled:
         return
 
     logger.info("🔍 Collecting webhook deliveries for validation...")
