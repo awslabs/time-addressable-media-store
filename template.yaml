@@ -108,7 +108,7 @@ Mappings:
   Solution:
     Constants:
       ApiVersion: "8.2"
-      ServiceVersion: 7.1.0
+      ServiceVersion: 7.2.0
 
 Conditions:
   CreateVpc: !Equals [!Ref VpcId, ""]
