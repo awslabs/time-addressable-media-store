@@ -190,10 +190,11 @@ def delete_requests():
 
 @pytest.fixture(scope="session")
 def stub_profile():
-    # Profiles are immutable and have no delete endpoint, so a fresh random id
-    # per session avoids the create test failing on a re-run against a persistent
-    # store. The label embeds the id so it is unique across runs, letting the
-    # label filter assert an exact match despite Profiles accumulating.
+    # test_02 deletes the Profile once its Flow is gone, but a run that stops
+    # before then leaves it behind, so a fresh random id per session avoids the
+    # create test failing on a re-run against a persistent store. The label
+    # embeds the id so it is unique across runs, letting the label filter assert
+    # an exact match even if Profiles from earlier runs remain.
     profile_id = str(uuid.uuid4())
     return {
         "id": profile_id,

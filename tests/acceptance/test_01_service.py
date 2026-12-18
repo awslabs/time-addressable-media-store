@@ -40,6 +40,7 @@ pytestmark = [
         ("/service/profiles/{profileId}", "GET"),
         ("/service/profiles/{profileId}", "HEAD"),
         ("/service/profiles/{profileId}", "POST"),
+        ("/service/profiles/{profileId}", "DELETE"),
     ],
 )
 def test_auth_401(verb, path, api_endpoint):
@@ -925,9 +926,10 @@ def test_Service_StorageBackends_GET_400_bad_tag_exists(api_client_cognito):
 
 
 # ---- Profiles ----
-# stub_profile has a fresh random id and unique label per session; Profiles are
-# immutable and cannot be deleted, so these must not assume an empty store or a
-# fixed id. Tests below the create test depend on it having run (file order).
+# stub_profile has a fresh random id and unique label per session. Profiles from
+# earlier runs that stopped before test_02 deleted theirs can remain, so these
+# must not assume an empty store or a fixed id. Tests below the create test
+# depend on it having run (file order).
 def test_Create_Profile_POST_201(api_client_cognito, stub_profile):
     # Arrange
     path = f"/service/profiles/{stub_profile['id']}"
@@ -1006,6 +1008,15 @@ def test_Get_Profile_GET_404(api_client_cognito):
     path = f"/service/profiles/{ID_404}"
     # Act
     response = api_client_cognito.request("GET", path)
+    # Assert
+    assert_json_response(response, 404)
+
+
+def test_Delete_Profile_DELETE_404(api_client_cognito):
+    # Arrange
+    path = f"/service/profiles/{ID_404}"
+    # Act
+    response = api_client_cognito.request("DELETE", path)
     # Assert
     assert_json_response(response, 404)
 

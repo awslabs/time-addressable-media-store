@@ -124,7 +124,7 @@ def changes(ref):
 
 def bump(ref):
     sha = resolve_sha(ref)
-    PIN_FILE.write_text(f"{sha}\n", encoding="utf-8")
+    PIN_FILE.write_text(f"{sha}\n", encoding="utf-8", newline="\n")
     print(f"Pinned {REPO}@{ref} -> {sha}")
 
 

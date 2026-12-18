@@ -66,6 +66,10 @@
         "POST": [
             "tams-api/admin",
             "tams-api/write"
+        ],
+        "DELETE": [
+            "tams-api/admin",
+            "tams-api/delete"
         ]
     },
     "/service/webhooks": {
