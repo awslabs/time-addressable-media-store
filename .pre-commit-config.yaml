@@ -32,7 +32,7 @@ repos:
 
   # CloudFormation Lint
   - repo: https://github.com/aws-cloudformation/cfn-lint
-    rev: v1.61.0
+    rev: v1.63.0
     hooks:
       - id: cfn-lint
         name: cfn-lint
@@ -42,7 +42,7 @@ repos:
 
   # CloudFormation security scan (settings in .checkov.yaml)
   - repo: https://github.com/bridgecrewio/checkov
-    rev: 3.4.11
+    rev: 3.4.15
     hooks:
       - id: checkov_diff
         name: checkov
@@ -50,6 +50,9 @@ repos:
         args:
           - -f   # must come last: pre-commit appends the file names
         files: *cfn_templates
+        # Stay on 3.14 until checkov allows aiodns>=4: its aiodns<4 cap limits
+        # pycares to 4.x, which has no 3.15 wheels, so pip compiles it from
+        # source and needs a C compiler on Windows.
         language_version: python3.14
 
 
@@ -63,7 +66,7 @@ repos:
 
   # Python
   - repo: https://github.com/pycqa/pylint
-    rev: v4.1.3
+    rev: v4.2.0
     hooks:
       - id: pylint
         args:
@@ -71,7 +74,7 @@ repos:
           - --disable=E0401
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.0
+    rev: v0.17.7
     hooks:
       - id: ruff-check
         args: [--select, I, --fix]   # sorts imports (ruff's built-in isort)

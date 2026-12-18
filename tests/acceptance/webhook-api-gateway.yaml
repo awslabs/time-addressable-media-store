@@ -29,7 +29,7 @@ Resources:
           - id: CKV_AWS_117
             comment: Vpc not required
     Properties:
-      Runtime: python3.14
+      Runtime: python3.15
       Handler: index.lambda_handler
       InlineCode: |
         import json
