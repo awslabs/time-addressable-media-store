@@ -1,5 +1,5 @@
 [tool.bandit]
-exclude_dirs = ["tests"]
+exclude_dirs = ["tests", ".venv", ".aws-sam"]
 
 [tool.ruff.lint]
 # Match the ruff-check pre-commit hook, which only sorts imports
