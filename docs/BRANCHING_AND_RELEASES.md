@@ -69,7 +69,8 @@ prepares `v7.2.0` from `v7.1.0`.
 
    Commits marked `+` are not yet released. Commits marked `-` are already in the
    release (git recognises cherry-picked commits). From the `+` commits, choose
-   all except the spec-dependent ones.
+   all except the spec-dependent ones and the previous release's `ServiceVersion`
+   change on `main` (see step 11).
 
 2. Create the release branch from the latest tag and push it:
 
@@ -128,6 +129,11 @@ prepares `v7.2.0` from `v7.1.0`.
     git push origin --delete release/7.x
     git fetch --prune
     ```
+
+11. Open a pull request against `main` that sets `ServiceVersion` in
+    `template.yaml` to the released version, so that `main` differs from the
+    release only by spec-dependent changes. Do not cherry-pick this change at the
+    next release, because the release branch already has the version.
 
 ## Version numbers
 
