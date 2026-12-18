@@ -137,7 +137,7 @@ Globals:
     Timeout: 30
     MemorySize: 1024
     Handler: app.lambda_handler
-    Runtime: python3.14
+    Runtime: python3.15
     Architectures:
       - arm64
     VpcConfig:
@@ -168,7 +168,7 @@ Resources:
         ApplyOn: PublishedVersions
       CodeUri: functions/lambda_authorizer/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
       Environment:
         Variables:
           POWERTOOLS_LOG_LEVEL: INFO
@@ -587,7 +587,7 @@ Resources:
   UtilsLayer:
     Type: AWS::Serverless::LayerVersion
     Metadata:
-      BuildMethod: python3.14
+      BuildMethod: python3.15
       BuildArchitecture: arm64
     Properties:
       LayerName: !Sub
@@ -596,7 +596,7 @@ Resources:
       RetentionPolicy: Delete
       ContentUri: layers/utils/
       CompatibleRuntimes:
-        - python3.14
+        - python3.15
       CompatibleArchitectures:
         - arm64
 
@@ -691,7 +691,7 @@ Resources:
     Properties:
       CodeUri: functions/api_service/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Environment:
         Variables:
@@ -852,7 +852,7 @@ Resources:
     Properties:
       CodeUri: functions/api_sources/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Environment:
         Variables:
@@ -992,7 +992,7 @@ Resources:
     Properties:
       CodeUri: functions/api_flows/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Environment:
         Variables:
@@ -1271,7 +1271,7 @@ Resources:
     Properties:
       CodeUri: functions/api_flow_segments/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Environment:
         Variables:
@@ -1365,7 +1365,7 @@ Resources:
     Properties:
       CodeUri: functions/api_objects/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Environment:
         Variables:
@@ -1453,7 +1453,7 @@ Resources:
     Properties:
       CodeUri: functions/api_flow_delete_requests/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Environment:
         Variables:
@@ -1557,7 +1557,7 @@ Resources:
       CodeUri: functions/webhooks/
       Role: !GetAtt WebhooksFunctionRole.Arn
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Environment:
         Variables:
@@ -1584,7 +1584,7 @@ Resources:
       VpcConfig: !Ref AWS::NoValue
       CodeUri: functions/webhooks_delivery/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Timeout: 900
       Environment:
@@ -1617,7 +1617,7 @@ Resources:
     Properties:
       CodeUri: functions/webhooks_error/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Environment:
         Variables:
@@ -1652,7 +1652,7 @@ Resources:
     Properties:
       CodeUri: functions/object_duplication/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Timeout: 900
       Environment:
@@ -1702,7 +1702,7 @@ Resources:
     Properties:
       CodeUri: functions/sqs_delete_requests/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Timeout: 900
       Environment:
@@ -1759,7 +1759,7 @@ Resources:
     Properties:
       CodeUri: functions/sqs_object_cleanup/
       Layers:
-        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python314-arm64:38
+        - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python315-arm64:46
         - !Ref UtilsLayer
       Timeout: 900
       Environment:
