@@ -127,12 +127,12 @@ def main():
 
     # Write completed API Spec out
     spec_yaml_string = yaml.dump(openapi_spec, width=1000, default_flow_style=False)
-    with open("./api/build/openapi.yaml", "w", encoding="utf-8") as f:
+    with open("./api/build/openapi.yaml", "w", encoding="utf-8", newline="\n") as f:
         f.write(spec_yaml_string)
 
     essence_params = parse_essence_parameters(openapi_spec)
 
-    with open("./layers/utils/params.py", "w", encoding="utf-8") as fw:
+    with open("./layers/utils/params.py", "w", encoding="utf-8", newline="\n") as fw:
         fw.write(
             f"essence_params = {json.dumps(essence_params, indent=4, sort_keys=True)}\n"
         )
