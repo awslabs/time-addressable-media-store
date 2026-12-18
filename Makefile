@@ -1,6 +1,9 @@
 # On Windows, force recipes through Git Bash using its absolute path.
 # A stock PowerShell/cmd terminal has no /bin/bash on PATH, so make would
 # otherwise fall back to cmd.exe and every unzip/rm/mv/find recipe fails.
+# Make still runs a recipe line directly, without the shell, when it has no
+# shell special characters, so quote the paths in rm/mkdir lines to keep them
+# going through Git Bash.
 ifeq ($(OS),Windows_NT)
 SHELL := C:/Program Files/Git/bin/bash.exe
 .SHELLFLAGS := -c
@@ -63,7 +66,7 @@ help:
 	@echo "  EVENT_FILE         - Event file for local-invoke"
 
 api/build:
-	mkdir -p api/build
+	mkdir -p "api/build"
 
 api/build/tams-repo-%.zip: | api/build
 	curl -fL -o "$@" "$(TAMS_SPEC_ZIP_URL)"
@@ -80,7 +83,8 @@ api-spec: api/build/tams
 	@echo "Generating API schema..."
 	uv run python ./api/build/generate_spec.py
 	uv run datamodel-codegen --input ./api/build/openapi.yaml --input-file-type openapi --output ./layers/utils/schema.py --output-model-type pydantic_v2.BaseModel  --disable-timestamp --target-python-version 3.15 --use-schema-description --use-double-quotes
-	rm -rf ./api/build/tams
+	uv run ruff format layers/utils/params.py layers/utils/schema.py
+	rm -rf "./api/build/tams"
 
 tams-changes:
 	uv run python ./api/build/upstream_changes.py changes "$(TAMS_REF)"
