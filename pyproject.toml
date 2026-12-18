@@ -5,6 +5,10 @@ exclude_dirs = ["tests"]
 # Match the ruff-check pre-commit hook, which only sorts imports
 select = ["I"]
 
+[tool.ruff.format]
+# Write LF on Windows too, so generated files match the repository
+line-ending = "lf"
+
 [project]
 name = "time-addressable-media-store"
 version = "0.0.0"
