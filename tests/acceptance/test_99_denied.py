@@ -49,6 +49,11 @@ pytestmark = [
             "POST",
             ["tams-api/read", "tams-api/delete"],
         ),
+        (
+            "/service/profiles/20000000-0000-1000-8000-00000000000a",
+            "DELETE",
+            ["tams-api/read", "tams-api/write"],
+        ),
         ("/sources", "HEAD", ["tams-api/write", "tams-api/delete"]),
         ("/sources", "GET", ["tams-api/write", "tams-api/delete"]),
         (

@@ -1067,6 +1067,46 @@ def delete_webhook(webhook_id: str) -> None:
 
 
 @tracer.capture_method(capture_response=False)
+def check_profile_in_use(profile_id: str) -> bool:
+    """Checks whether any Flow references the specified Profile in its profile_id"""
+    query = (
+        qb.match()
+        .node(ref_name="f", labels="flow", properties={"profile_id": profile_id})
+        .return_literal("f.id")
+        .limit(1)
+        .get()
+    )
+    results = execute_open_cypher_query(query)
+    return len(results["results"]) > 0
+
+
+@tracer.capture_method(capture_response=False)
+def delete_profile(profile_id: str) -> None:
+    """Deletes the specified Profile, with its flow_metadata, essence_parameters
+    and tags nodes, from the Neptune Database"""
+    query = (
+        qb.match()
+        .node(ref_name="profile", labels="profile", properties={"id": profile_id})
+        .related_to(label="has_flow_metadata")
+        .node(ref_name="fm", labels="flow_metadata")
+        .related_to(label="has_essence_parameters")
+        .node(ref_name="e", labels="essence_parameters")
+        .match()
+        .node(ref_name="profile")
+        .related_to(label="has_tags")
+        .node(ref_name="t", labels="tags")
+        .detach_delete(ref_name="profile")
+        .get()
+    )
+    # fm is still linked to e once profile is gone, so it needs DETACH too
+    query = query.replace(
+        "DETACH DELETE profile",
+        "DETACH DELETE profile DETACH DELETE fm DELETE e DELETE t",
+    )  # Limitation in Cymple library, unable to stack DELETE
+    execute_open_cypher_query(query)
+
+
+@tracer.capture_method(capture_response=False)
 def set_node_property_base(record_type: str, record_id: str, props: dict) -> dict:
     """Performs an OpenCypher Set operation on the specified Node and properties"""
     try:

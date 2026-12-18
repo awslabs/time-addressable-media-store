@@ -792,6 +792,12 @@ Resources:
             RestApiId: !Ref Api
             Path: /service/profiles/{profileId}
             Method: Post
+        deleteServiceProfileProfileId:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /service/profiles/{profileId}
+            Method: Delete
         headServiceWebhooks:
           Type: Api
           Properties:

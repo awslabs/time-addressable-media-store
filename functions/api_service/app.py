@@ -15,6 +15,7 @@ from aws_lambda_powertools.event_handler import (
 from aws_lambda_powertools.event_handler.exceptions import (
     BadRequestError,
     NotFoundError,
+    ServiceError,
 )
 from aws_lambda_powertools.event_handler.openapi.exceptions import (
     RequestValidationError,
@@ -26,6 +27,8 @@ from dynamodb import list_storage_backends
 from mediatimestamp.immutable import Timestamp
 from neptune import (
     check_node_exists,
+    check_profile_in_use,
+    delete_profile,
     delete_webhook,
     merge_profile,
     merge_webhook,
@@ -445,6 +448,22 @@ def post_profile_by_id(
     # essence_parameters.vfr=False) are not persisted or echoed back.
     item = merge_profile(model_dump(profile))
     return model_dump(Profile(**item)), HTTPStatus.CREATED.value  # 201
+
+
+@app.delete("/service/profiles/<profileId>")
+@tracer.capture_method(capture_response=False)
+def delete_profile_by_id(
+    profile_id: Annotated[str, Path(alias="profileId", pattern=UUID_PATTERN)],
+):
+    if not check_node_exists("profile", profile_id):
+        raise NotFoundError("The requested Profile ID in the path is invalid.")  # 404
+    if check_profile_in_use(profile_id):
+        raise ServiceError(
+            HTTPStatus.CONFLICT.value,
+            "Conflict. The Profile is in use by one or more Flows and cannot be deleted.",
+        )  # 409
+    delete_profile(profile_id)
+    return None, HTTPStatus.NO_CONTENT.value  # 204
 
 
 @logger.inject_lambda_context(

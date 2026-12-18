@@ -3254,8 +3254,8 @@ def test_Delete_Flow_Status_DELETE_404(api_client_cognito):
 
 # ---- Flow creation from a Profile ----
 # Builds a Flow from stub_profile (created in test_01), checks the AppNote0020
-# link behaviours, then deletes it, leaving no residue for later tests. Webhooks
-# are expected count-only to keep test_06's counts balanced.
+# link behaviours, then deletes the Flow and the Profile, leaving no residue for
+# later tests. Webhooks are expected count-only to keep test_06's counts balanced.
 NONEXISTENT_PROFILE_ID = "20000000-0000-1000-8000-00000000000a"
 
 
@@ -3279,6 +3279,19 @@ def test_Create_Flow_From_Profile_PUT_201(
         flow_metadata["essence_parameters"], response_json["essence_parameters"]
     )
     expect_webhooks("sources/created", "flows/created")
+
+
+def test_Delete_Profile_DELETE_409_in_use(api_client_cognito, stub_profile):
+    """A Profile that a Flow references cannot be deleted."""
+    # Arrange
+    path = f"/service/profiles/{stub_profile['id']}"
+    # Act
+    response = api_client_cognito.request("DELETE", path)
+    # Assert
+    assert_json_response(response, 409)
+    # The Profile is unchanged.
+    get_response = api_client_cognito.request("GET", path)
+    assert_json_response(get_response, 200)
 
 
 def test_Create_Flow_From_Profile_PUT_400_nonexistent(api_client_cognito):
@@ -3439,3 +3452,15 @@ def test_Delete_Flow_From_Profile_DELETE_204(
     # Assert
     assert_json_response(response, 204, empty_body=True)
     expect_webhooks("flows/deleted", "sources/deleted")
+
+
+def test_Delete_Profile_DELETE_204(api_client_cognito, stub_profile):
+    """Once no Flow references the Profile it can be deleted."""
+    # Arrange
+    path = f"/service/profiles/{stub_profile['id']}"
+    # Act
+    response = api_client_cognito.request("DELETE", path)
+    # Assert
+    assert_json_response(response, 204, empty_body=True)
+    get_response = api_client_cognito.request("GET", path)
+    assert_json_response(get_response, 404)

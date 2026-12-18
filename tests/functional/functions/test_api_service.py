@@ -51,6 +51,28 @@ def stub_webhook_tags():
     }
 
 
+@pytest.fixture
+def neptune_replies(monkeypatch, mock_neptune_client):
+    """Answer successive Neptune queries with the given result rows, in order,
+    and return the list of queries run. monkeypatch restores the module-scoped
+    mock afterwards, so later tests keep its default empty result."""
+
+    def _install(*replies):
+        queries = []
+        remaining = iter(replies)
+
+        def respond(openCypherQuery):
+            queries.append(openCypherQuery)
+            return {"results": next(remaining)}
+
+        monkeypatch.setattr(
+            mock_neptune_client.execute_open_cypher_query, "side_effect", respond
+        )
+        return queries
+
+    return _install
+
+
 @pytest.fixture(scope="module")
 def api_service():
     """
@@ -1502,6 +1524,74 @@ def test_Create_Profile_POST_400_video_without_frame_rate(
     # Assert
     assert response["statusCode"] == HTTPStatus.BAD_REQUEST.value
     assert "frame_rate MUST be set" in response_body["message"]
+
+
+# pylint: disable=redefined-outer-name
+def test_Delete_Profile_DELETE_204(
+    lambda_context, api_event_factory, api_service, neptune_replies
+):
+    """
+    Verifies that a Profile no Flow references is deleted with its child nodes
+    and the request returns 204 No Content.
+    """
+    # Arrange
+    profile_id = str(uuid.uuid4())
+    # Replies: the Profile exists, no Flow references it, then the delete.
+    queries = neptune_replies([{"n.id": profile_id}], [], [])
+    event = api_event_factory("DELETE", f"/service/profiles/{profile_id}")
+
+    # Act
+    response = api_service.lambda_handler(event, lambda_context)
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.NO_CONTENT.value
+    assert json.loads(response["body"]) is None
+    assert len(queries) == 3
+    assert f'{{profile_id : "{profile_id}"}}' in queries[1]
+    assert "DETACH DELETE profile DETACH DELETE fm DELETE e DELETE t" in queries[2]
+
+
+# pylint: disable=redefined-outer-name
+def test_Delete_Profile_DELETE_409_in_use(
+    lambda_context, api_event_factory, api_service, neptune_replies
+):
+    """
+    Verifies that a Profile referenced by a Flow is not deleted and the request
+    returns 409 Conflict.
+    """
+    # Arrange
+    profile_id = str(uuid.uuid4())
+    # Replies: the Profile exists, then a Flow that references it.
+    queries = neptune_replies([{"n.id": profile_id}], [{"f.id": str(uuid.uuid4())}])
+    event = api_event_factory("DELETE", f"/service/profiles/{profile_id}")
+
+    # Act
+    response = api_service.lambda_handler(event, lambda_context)
+    response_body = json.loads(response["body"])
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.CONFLICT.value
+    assert "in use by one or more Flows" in response_body["message"]
+    assert len(queries) == 2  # no delete query was run
+
+
+# pylint: disable=redefined-outer-name
+def test_Delete_Profile_DELETE_404(
+    lambda_context, api_event_factory, api_service, neptune_replies
+):
+    """
+    Verifies that deleting a Profile that does not exist returns 404 Not Found.
+    """
+    # Arrange
+    queries = neptune_replies([])
+    event = api_event_factory("DELETE", f"/service/profiles/{ID_404}")
+
+    # Act
+    response = api_service.lambda_handler(event, lambda_context)
+
+    # Assert
+    assert response["statusCode"] == HTTPStatus.NOT_FOUND.value
+    assert len(queries) == 1  # no in-use check or delete was run
 
 
 UNDELIVERABLE_WEBHOOK_FIELDS = [
